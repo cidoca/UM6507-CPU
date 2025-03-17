@@ -46,23 +46,25 @@ endmodule
 
 module CPU_TOP_tb();
     reg  RST, CLK;
-    wire WR;
+    wire RW;
     reg  [7:0] DB;
     wire [15:0] ADDRESS, PC;
     wire [7:0] DB_OUT, SB_BUS, ADH_BUS, ADL_BUS, ALU_OUT, DAA_OUT;
     wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
     wire [5:0] T;
     wire INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB;
+    wire TA, TM, TW, RMW;
 //    wire C_OUT, HC_OUT, DAA, DSA;
 
     reg [7:0] mem [0:255];
 
-    UM6507_TOP cpu(WR, ADDRESS, DB_OUT, DB, 1, CLK, RST,
+    UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST,
         PC,
         S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT,
         SB_BUS, ADH_BUS, ADL_BUS, ALU_OUT, DAA_OUT,
         T,
         INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB,
+        TA, TM, TW, RMW
 //        C_OUT, HC_OUT, DAA, DSA
     );
 
@@ -72,11 +74,11 @@ module CPU_TOP_tb();
         DB <= mem[ADDRESS];
 
     initial begin
-        $readmemh("../../../../mems/loads.mem", mem);
+        $readmemh("loads.mem", mem);
 
         DB = 0; RST = 1; CLK = 0; #3; RST = 0;
 
-        #200
+        #300
 
         $finish;
     end

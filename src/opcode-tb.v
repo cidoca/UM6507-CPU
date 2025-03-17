@@ -14,6 +14,10 @@
     if ((ADDR) != ADDRESS) \
         $display("### EXPECTED PC:%4X RESULT PC:%4X LINE %ld", ADDR, ADDRESS, `__LINE__);
 
+`define TEST_STORE(ADDR, VALUE) \
+    if ((ADDR) != ADDRESS || (VALUE) != DB_OUT || RW) \
+        $display("### EXPECTED PC:%4X DB_OUT:%2X RW:0 RESULT PC:%4X DB_OUT:%2X RW:%b LINE %ld", ADDR, VALUE, ADDRESS, DB_OUT, RW, `__LINE__);
+
 `define _TEST_ADC_IMM(C, A, I, R, F) \
     DB = (C) ? 8'h38 : 8'h18; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5;  /* SEC/CLC */ \
     DB = 8'hA9; CLK = 1; #5; CLK = 0; #5; DB = A; CLK = 1; #5; CLK = 0; #5; /* LDA # */ \
@@ -47,13 +51,13 @@
 
 module OPCODE_tb();
     reg  RST, CLK;
-    wire WR;
+    wire RW;
     wire [15:0] ADDRESS, PC;
     reg  [15:0] LAST_ADDR = 0;
     reg  [7:0] DB = 0, LAST_A = 0, LAST_X = 0, LAST_Y = 0, LAST_S = 0, LAST_P = 0;
     wire [7:0] DB_OUT, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
 
-    UM6507_TOP cpu(WR, ADDRESS, DB_OUT, DB, 1, CLK, RST, PC, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT);
+    UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST, PC, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT);
 
     task RESET();
         begin
@@ -1190,6 +1194,46 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_STx_ZPG(input [7:0] LOAD, ST, input [32 * 8 - 1:0] MESSAGE);
+        begin
+            RESET();
+            $display("%0s", MESSAGE);
+
+            DB = LOAD; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h55; CLK = 1; #5; CLK = 0; #5;   // LDx #55
+
+            DB = ST; CLK = 1; #5; CLK = 0; #5;
+            `SAVE_CURRENT_STATE
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // STx 22h (55h)
+            `TEST_STORE(16'h0022, 8'h55);
+            CLK = 1; #5; CLK = 0; #5;
+
+            DB = LOAD; CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+            DB = 8'hAA; CLK = 1; #5; CLK = 0; #5;   // LDx #AA
+
+            DB = ST; CLK = 1; #5; CLK = 0; #5;
+            `SAVE_CURRENT_STATE
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // STx 44h (AAh)
+            `TEST_STORE(16'h0044, 8'hAA);
+            CLK = 1; #5; CLK = 0; #5;
+
+            DB = LOAD; CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+            DB = 8'hFD; CLK = 1; #5; CLK = 0; #5;   // LDx #FD
+
+            DB = ST; CLK = 1; #5; CLK = 0; #5;
+            `SAVE_CURRENT_STATE
+            DB = 8'h92; CLK = 1; #5; CLK = 0; #5;   // STx 92h (FDh)
+            `TEST_STORE(16'h0092, 8'hFD);
+            CLK = 1; #5; CLK = 0; #5;
+
+            DB = 8'hEA; CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+            CLK = 1; #5; CLK = 0; #5;               // NOP
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLD_SED();
@@ -1224,6 +1268,9 @@ module OPCODE_tb();
         TEST_SBC_ZPG();
         TEST_D_SBC_ZPG();
         TEST_BIT_ZPG();
+        TEST_STx_ZPG(8'hA9, 8'h85, "STA zpg [85]");
+        TEST_STx_ZPG(8'hA2, 8'h86, "STX zpg [86]");
+        TEST_STx_ZPG(8'hA0, 8'h84, "STY zpg [84]");
 
 //        _TEST_LAS();
 //        _TEST_LAX();
