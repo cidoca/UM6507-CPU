@@ -71,14 +71,17 @@ module CPU_TOP_tb();
     always #5 CLK = ~CLK;
 
     always @ (posedge CLK)
-        DB <= mem[ADDRESS];
+        if (RW)
+            DB <= mem[ADDRESS];
+        else
+            mem[ADDRESS] <= DB_OUT;
 
     initial begin
         $readmemh("loads.mem", mem);
 
         DB = 0; RST = 1; CLK = 0; #3; RST = 0;
 
-        #300
+        #200
 
         $finish;
     end

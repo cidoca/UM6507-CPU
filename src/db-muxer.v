@@ -39,7 +39,7 @@ endmodule
 module UM6507_SB_MUXER(
     output wire [7:0] OUT,
     input  wire [7:0] DB, ACC, S, X, Y, ALU,
-    input  wire DL_DB, SB_DB, S_SB, X_SB, Y_SB, ADD_SB
+    input  wire DL_DB, SB_DB, S_SB, X_SB, Y_SB, ADD_SB, AC_SB
 );
 
     assign OUT =
@@ -48,7 +48,8 @@ module UM6507_SB_MUXER(
         X_SB ? X :
         Y_SB ? Y :
         ADD_SB ? ALU :
-        ACC;
+        AC_SB ? ACC :
+        8'hFF;
 
 endmodule
 

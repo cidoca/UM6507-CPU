@@ -11,8 +11,8 @@
             ADDR, A, X, Y, S, P, ADDRESS, A_OUT, X_OUT, Y_OUT, S_OUT, P_OUT, `__LINE__);
 
 `define TEST_ADDRESS(ADDR) \
-    if ((ADDR) != ADDRESS) \
-        $display("### EXPECTED PC:%4X RESULT PC:%4X LINE %ld", ADDR, ADDRESS, `__LINE__);
+    if ((ADDR) != ADDRESS || !RW) \
+        $display("### EXPECTED PC:%4X RW:1 RESULT PC:%4X RW:%b LINE %ld", ADDR, ADDRESS, RW, `__LINE__);
 
 `define TEST_STORE(ADDR, VALUE) \
     if ((ADDR) != ADDRESS || (VALUE) != DB_OUT || RW) \
@@ -351,7 +351,7 @@ module OPCODE_tb();
             $display("INY [C8]");
 
             DB = 8'hA0; CLK = 1; #5; CLK = 0; #5;
-            DB = 8'hFE; CLK = 1; #5; CLK = 0; #5;   // LDX #FE
+            DB = 8'hFE; CLK = 1; #5; CLK = 0; #5;   // LDY #FE
 
             DB = 8'hC8; CLK = 1; #5; CLK = 0; #5;
             `SAVE_CURRENT_STATE
@@ -402,21 +402,21 @@ module OPCODE_tb();
             $display("DEY [88]");
 
             DB = 8'hA0; CLK = 1; #5; CLK = 0; #5;
-            DB = 8'h02; CLK = 1; #5; CLK = 0; #5;   // LDX #02
+            DB = 8'h02; CLK = 1; #5; CLK = 0; #5;   // LDY #02
 
             DB = 8'h88; CLK = 1; #5; CLK = 0; #5;
             `SAVE_CURRENT_STATE
-            CLK = 1; #5; CLK = 0; #5;               // INY
+            CLK = 1; #5; CLK = 0; #5;               // DEY
 
             DB = 8'h88; CLK = 1; #5; CLK = 0; #5;
             `TEST(LAST_ADDR + 1, LAST_A, LAST_X, 8'h01, LAST_S, LAST_P & 8'h7D)             // nz
             `SAVE_CURRENT_STATE
-            CLK = 1; #5; CLK = 0; #5;               // INY
+            CLK = 1; #5; CLK = 0; #5;               // DEY
 
             DB = 8'h88; CLK = 1; #5; CLK = 0; #5;
             `TEST(LAST_ADDR + 1, LAST_A, LAST_X, 8'h00, LAST_S, (LAST_P & 8'h7D) | 8'h02)   // nZ
             `SAVE_CURRENT_STATE
-            CLK = 1; #5; CLK = 0; #5;               // INY
+            CLK = 1; #5; CLK = 0; #5;               // DEY
 
             DB = 8'hEA; CLK = 1; #5; CLK = 0; #5;
             `TEST(LAST_ADDR + 1, LAST_A, LAST_X, 8'hFF, LAST_S, (LAST_P & 8'h7D) | 8'h80)   // Nz
@@ -1202,35 +1202,364 @@ module OPCODE_tb();
             DB = LOAD; CLK = 1; #5; CLK = 0; #5;
             DB = 8'h55; CLK = 1; #5; CLK = 0; #5;   // LDx #55
 
-            DB = ST; CLK = 1; #5; CLK = 0; #5;
             `SAVE_CURRENT_STATE
+            DB = ST; CLK = 1; #5; CLK = 0; #5;
             DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // STx 22h (55h)
             `TEST_STORE(16'h0022, 8'h55);
             CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
             DB = LOAD; CLK = 1; #5; CLK = 0; #5;
-            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
             DB = 8'hAA; CLK = 1; #5; CLK = 0; #5;   // LDx #AA
 
-            DB = ST; CLK = 1; #5; CLK = 0; #5;
             `SAVE_CURRENT_STATE
+            DB = ST; CLK = 1; #5; CLK = 0; #5;
             DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // STx 44h (AAh)
             `TEST_STORE(16'h0044, 8'hAA);
             CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
             DB = LOAD; CLK = 1; #5; CLK = 0; #5;
-            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
             DB = 8'hFD; CLK = 1; #5; CLK = 0; #5;   // LDx #FD
 
-            DB = ST; CLK = 1; #5; CLK = 0; #5;
             `SAVE_CURRENT_STATE
+            DB = ST; CLK = 1; #5; CLK = 0; #5;
             DB = 8'h92; CLK = 1; #5; CLK = 0; #5;   // STx 92h (FDh)
             `TEST_STORE(16'h0092, 8'hFD);
             CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
             DB = 8'hEA; CLK = 1; #5; CLK = 0; #5;
-            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
             CLK = 1; #5; CLK = 0; #5;               // NOP
+        end
+    endtask
+
+    task TEST_ASL_ZPG();
+        begin
+            RESET();
+            $display("ASL zpg [06]");
+
+            DB = 8'h38; CLK = 1; #5; CLK = 0; #5;
+            CLK = 1; #5; CLK = 0; #5;               // SEC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h06; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // ASL 22h (50h)
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h50; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h50; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0022, 8'hA0);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h80)   // Nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h06; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h33; CLK = 1; #5; CLK = 0; #5;   // ASL 33h (A0h)
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'hA0; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'hA0; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0033, 8'h40);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h01)   // nzC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h06; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // ASL 44h (40h)
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h40; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h40; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0044, 8'h80);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h80)   // Nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h06; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h55; CLK = 1; #5; CLK = 0; #5;   // ASL 55h (80h)
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h80; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h80; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0055, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h03)   // nZC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h06; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;   // ASL 66h (00h)
+            `TEST_ADDRESS(16'h0066);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0066);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0066, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h02)   // nZc
+        end
+    endtask
+
+    task TEST_ROL_ZPG();
+        begin
+            RESET();
+            $display("ROL zpg [26]");
+
+            DB = 8'h18; CLK = 1; #5; CLK = 0; #5;
+            CLK = 1; #5; CLK = 0; #5;               // CLC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h26; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // ROL 22h (40h)
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h40; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h40; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0022, 8'h80);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h80)   // Nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h26; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h33; CLK = 1; #5; CLK = 0; #5;   // ROL 33h (80h)
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h80; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h80; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0033, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h03)   // nZC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h26; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // ROL 44h (00h)
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0044, 8'h01);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h00)   // nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h26; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h55; CLK = 1; #5; CLK = 0; #5;   // ROL 55h (01h)
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0055, 8'h02);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h00)   // nzc
+        end
+    endtask
+
+    task TEST_LSR_ZPG();
+        begin
+            RESET();
+            $display("LSR zpg [46]");
+
+            DB = 8'h38; CLK = 1; #5; CLK = 0; #5;
+            CLK = 1; #5; CLK = 0; #5;               // SEC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h46; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // LSR 22h (0Ah)
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h0A; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h0A; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0022, 8'h05);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h00)   // nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h46; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h33; CLK = 1; #5; CLK = 0; #5;   // LSR 33h (05h)
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h05; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h05; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0033, 8'h02);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h01)   // nzC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h46; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // LSR 44h (01h)
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0044, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h03)   // nZC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h46; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h55; CLK = 1; #5; CLK = 0; #5;   // LSR 55h (00h)
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0055, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h02)   // nZc
+        end
+    endtask
+
+    task TEST_ROR_ZPG();
+        begin
+            RESET();
+            $display("ROR zpg [66]");
+
+            DB = 8'h18; CLK = 1; #5; CLK = 0; #5;
+            CLK = 1; #5; CLK = 0; #5;               // CLC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // ROR 22h (02h)
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h02; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h02; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0022, 8'h01);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h00)   // nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h33; CLK = 1; #5; CLK = 0; #5;   // ROR 33h (03h)
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h03; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h03; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0033, 8'h01);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h01)   // nzC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // ROR 44h (01h)
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0044, 8'h80);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h81)   // NzC
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h55; CLK = 1; #5; CLK = 0; #5;   // ROR 55h (0Ah)
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h0A; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0055);
+            DB = 8'h0A; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0055, 8'h85);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h80)   // Nzc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h77; CLK = 1; #5; CLK = 0; #5;   // ROR 77h (00h)
+            `TEST_ADDRESS(16'h0077);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0077);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0077, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h02)   // nZc
+
+            `SAVE_CURRENT_STATE
+            DB = 8'h66; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h88; CLK = 1; #5; CLK = 0; #5;   // ROR 88h (01h)
+            `TEST_ADDRESS(16'h0088);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0088);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0088, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | 8'h03)   // nZC
+        end
+    endtask
+
+    task TEST_DEC_ZPG();
+        begin
+            RESET();
+            $display("DEC zpg [C6]");
+
+            `SAVE_CURRENT_STATE
+            DB = 8'hC6; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // DEC 22h (02h)
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h02; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'h02; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0022, 8'h01);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7D) | 8'h00)   // nz
+
+            `SAVE_CURRENT_STATE
+            DB = 8'hC6; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h33; CLK = 1; #5; CLK = 0; #5;   // DEC 33h (01h)
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'h01; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0033, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7D) | 8'h02)   // nZ
+
+            `SAVE_CURRENT_STATE
+            DB = 8'hC6; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // DEC 44h (00h)
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0044, 8'hFF);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7D) | 8'h80)   // Nz
+        end
+    endtask
+
+    task TEST_INC_ZPG();
+        begin
+            RESET();
+            $display("INC zpg [E6]");
+
+            `SAVE_CURRENT_STATE
+            DB = 8'hE6; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h22; CLK = 1; #5; CLK = 0; #5;   // INC 22h (FEh)
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'hFE; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0022);
+            DB = 8'hFE; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0022, 8'hFF);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7D) | 8'h80)   // Nz
+
+            `SAVE_CURRENT_STATE
+            DB = 8'hE6; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h33; CLK = 1; #5; CLK = 0; #5;   // INC 33h (FFh)
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'hFF; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0033);
+            DB = 8'hFF; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0033, 8'h00);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7D) | 8'h02)   // nZ
+
+            `SAVE_CURRENT_STATE
+            DB = 8'hE6; CLK = 1; #5; CLK = 0; #5;
+            DB = 8'h44; CLK = 1; #5; CLK = 0; #5;   // INC 44h (00h)
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+            `TEST_ADDRESS(16'h0044);
+            DB = 8'h00; CLK = 1; #5; CLK = 0; #5;
+           `TEST_STORE(16'h0044, 8'h01);
+            CLK = 1; #5; CLK = 0; #5;
+            `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7D) | 8'h00)   // nz
         end
     endtask
 
@@ -1256,6 +1585,7 @@ module OPCODE_tb();
         TEST_SBC_IMM();
         TEST_D_SBC_IMM();
         TEST_CLV();
+
         TEST_LDx_ZPG();
         TEST_ORA_ZPG();
         TEST_AND_ZPG();
@@ -1271,6 +1601,12 @@ module OPCODE_tb();
         TEST_STx_ZPG(8'hA9, 8'h85, "STA zpg [85]");
         TEST_STx_ZPG(8'hA2, 8'h86, "STX zpg [86]");
         TEST_STx_ZPG(8'hA0, 8'h84, "STY zpg [84]");
+        TEST_ASL_ZPG();
+        TEST_ROL_ZPG();
+        TEST_LSR_ZPG();
+        TEST_ROR_ZPG();
+        TEST_DEC_ZPG();
+        TEST_INC_ZPG();
 
 //        _TEST_LAS();
 //        _TEST_LAX();

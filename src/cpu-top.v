@@ -23,8 +23,8 @@ module UM6507_TOP(
     assign DB_OUT = DB_BUS;
 
     wire [5:0] T;
-    wire TM, TW, TA, RMW, nWR, LAST_CYCLE;
-    UM6507_STATE t(T, TM, TW, RW, TA, RMW, nWR, LAST_CYCLE, CLK, RST);
+    wire TM, TW, TW_DELAY, TA, RMW, nWR, LAST_CYCLE;
+    UM6507_STATE t(T, TM, TW, TW_DELAY, RW, TA, RMW, nWR, LAST_CYCLE, CLK, RST);
 
     wire [7:0] IR;
     UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);
@@ -37,19 +37,20 @@ module UM6507_TOP(
         AVR_V, CMP, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
         nWR, EOIC,
         BR3, ZPG, LSR, AC_DB,
-        AND, SB_AC, SHFT,
+        AND, SB_AC, SHFT, AC_SB,
         ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, XOR,
         INC,
         SB_Y, S_SB, SB_X, TXS, X_SB,
         Y_SB, STXY,
-        IR, DB_IN, T, TM, TW);
+        IR, DB_IN, T, TM, TW, TW_DELAY);
 
     wire [7:0] PCL_OUT, PCH_OUT;
     wire ADL_PCL, ADH_PCH, INC_PC;
     UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, CLK);
 
-    UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, 1, CLK);
-    UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, 1, CLK);
+    wire ADH_ABH, ADL_ABL;
+    UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, ADH_ABH, CLK);
+    UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, ADL_ABL, CLK);
 
     wire [7:0] ALU_OUT;
     wire DAA, DSA, V_OUT, HC_OUT, C_OUT, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN;
@@ -66,8 +67,9 @@ module UM6507_TOP(
     UM6507_REGISTER rY(Y_OUT, SB_BUS, SB_Y, CLK);
     UM6507_REGISTER rA(A_OUT, DAA_OUT, SB_AC, CLK);
 
-    wire S_SB, X_SB, Y_SB, ADD_SB;
-    UM6507_SB_MUXER sbMux(SB_BUS, DB_IN, A_OUT, S_OUT, X_OUT, Y_OUT, ALU_OUT, DL_DB, SB_DB, S_SB, X_SB, Y_SB, ADD_SB);
+    wire S_SB, X_SB, Y_SB, ADD_SB, AC_SB;
+    UM6507_SB_MUXER sbMux(SB_BUS, DB_IN, A_OUT, S_OUT, X_OUT, Y_OUT, ALU_OUT, DL_DB, SB_DB, S_SB, X_SB, Y_SB, ADD_SB,
+        AC_SB);
 
     wire [7:0] P_OUT;
     wire DL_DB, SB_DB, PCL_DB, PCH_DB, P_DB, AC_DB;
@@ -104,28 +106,31 @@ module UM6507_TOP(
     // ADL_PCL: (42 rts5) | (PCL_ADL) | T0 | (41 br3) [COMPLETE]
 
 
-    assign DL_DB = RW & (TM | !(IMPL | !T[0]));
-    assign SB_DB = SHFT | STXY | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1));
+    assign ADH_ABH = !(TM | TW);
+    assign ADL_ABL = !(TM | TW);    // (31 pgcr!)
+    assign DL_DB = RW & (TW | !(IMPL | !T[0]));
+    assign SB_DB = SHFT | STXY | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY));
     assign nDB_ADD = NOT_DB;
-    assign LAST_CYCLE = PRE_2CYCLES | (ZPG & T[2]);
+    assign LAST_CYCLE = PRE_2CYCLES | (ZPG & T[2] & !RMW) | TW;
     assign INC_PC = !RST & (T[1] | (T[0] & !IMPL));
-    assign C_IN = /*INC |*/ SET_C | (ASRL & P_OUT[0] & T[0]);
-    assign ADD_SB = T[1];
+    assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW));
+    assign ADD_SB = T[1] | TW_DELAY;   // Check this !!!!
     assign SB_S = TXS;
-    assign DB7_N = ACR_C | SB_AC | SB_X | SB_Y | BIT_T0;
-    assign DBZ_Z = ACR_C | SB_AC | SB_X | SB_Y | BIT_T1;
+    assign DB7_N = ACR_C | SB_AC | SB_X | SB_Y | BIT_T0 | TW_DELAY;
+    assign DBZ_Z = ACR_C | SB_AC | SB_X | SB_Y | BIT_T1 | TW_DELAY;
     assign DB6_V = BIT_T0;
     assign DAA = P_OUT[3] & ADC_SBC & !SBC;
     assign DSA = P_OUT[3] & SBC;
     assign DL_ADL = ZPG;
     assign ZERO_ADH = ZPG;
+    assign ZERO_ADD = INC;
 
     assign DB_ZDI = 0, DB0_C = 0;
     assign ADL_PCL = 0, ADH_PCH = 0;
     assign DL_ADH = 0, SB_ADH = 0, ONE_ADH = 0;
     assign S_ADL = 0, ADD_ADL = 0;
     assign PCL_DB = 0, PCH_DB = 0, P_DB = 0;
-    assign ADL_ADD = 0, ZERO_ADD = 0;
+    assign ADL_ADD = 0;
 
     ////////////// DEBUG ///////////////
 
@@ -171,7 +176,7 @@ endmodule
 
 
 module UM6507_STATE(
-    output reg [5:0] T = 0, TM = 0, TW = 0, RW = 1,
+    output reg [5:0] T = 0, TM = 0, TW = 0, TW_DELAY = 0, RW = 1,
     input  wire TA, RMW, nWR, LAST_CYCLE, CLK, RST
 );
 
@@ -188,10 +193,12 @@ module UM6507_STATE(
             RW <= 1;
             TM <= 0;
             TW <= 0;
+            TW_DELAY <= 0;
         end else begin
             RW <= nWR;
             TM <= RMW & !TA;
             TW <= TM;
+            TW_DELAY <= TW;
         end
 
 endmodule

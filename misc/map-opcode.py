@@ -86,6 +86,8 @@ def pla(i):
     a(R_DEC_INC, "LSR_ROR_DEC_INC_T")
     RMW = ASL_ROL_T or R_DEC_INC
     a(RMW, "RMW")
+    SHIFT_RMW  = not (       nI1 or                                     I7)
+    a(SHIFT_RMW, "SHIFT_RMW")
 
     # 111 - 94
     STAXY_TA   = not (                                    I5 or  I6 or nI7)
@@ -123,6 +125,12 @@ def pla(i):
     a(AND_T0, "AND_T0")
     BIT_T0     = not ( I0 or  I1 or nI2 or         I4 or nI5 or  I6 or  I7)
     a(BIT_T0, "BIT_T0")
+    TAX_T0     = not (       nI1 or  I2 or nI3 or  I4 or nI5 or  I6 or nI7)
+    a(TAX_T0, "TAX_T0")
+    TAY_T0     = not ( I0 or  I1 or  I2 or nI3 or  I4 or nI5 or  I6 or nI7)
+    a(TAY_T0, "TAY_T0")
+    GP1_T0     = not (nI0)
+    a(GP1_T0, "GP1_T0")
     LDA_T0     = not (nI0 or                             nI5 or  I6 or nI7)
     a(LDA_T0, "LDA_T0")
     PLA_T0     = not ( I0 or  I1 or  I2 or nI3 or  I4 or nI5 or nI6 or  I7)

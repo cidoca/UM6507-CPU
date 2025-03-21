@@ -8,14 +8,14 @@ module UM6507_PLA(
     output wire AVR_V, CMP, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
     output wire nWR, EOIC,
     output wire BR3, ZPG, LSR, AC_DB,
-    output wire AND, SB_AC, SHFT,
+    output wire AND, SB_AC, SHFT, AC_SB,
     output wire ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, XOR,
     output wire INC,
     output wire SB_Y, S_SB, SB_X, TXS, X_SB,
     output wire Y_SB, STXY,
     input  wire [7:0] IR, DB_IN,
     input  wire [5:0] T_IN,
-    input  wire TM, TW
+    input  wire TM, TW, TW_DELAY
 );
 
     wire [5:0] T = ~T_IN;
@@ -29,7 +29,7 @@ module UM6507_PLA(
 
     // 138 - 129
     wire PH_L_T     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |                    IR[7]);
-    assign IMPL     = !( IR[0] |           IR[2] | !IR[3] |                                   | PH_L_T);
+    assign IMPL     = !( IR[0] |           IR[2] | !IR[3] |                                     PH_L_T);
 
     assign CLV      = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] | !IR[5] |  IR[6] | !IR[7]);
 
@@ -42,10 +42,10 @@ module UM6507_PLA(
 
     // 128 - 112
     wire CPXY_ZP_T1 = !( IR[0] |  IR[1] |           IR[3] |  IR[4] |          !IR[6] | !IR[7] | T[1]);
-    wire SHIFT_A_T1 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |                 |  IR[7] | T[1]);
+    wire SHIFT_A_T1 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |                    IR[7] | T[1]);
     wire CPXY_AD_T1 = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] | !IR[7] | T[1]);
     wire CMP_T1     = !(!IR[0] |                                      IR[5] | !IR[6] | !IR[7] | T[1]);
-    wire ADC_SBC_T1 = !(!IR[0] |                                     !IR[5] | !IR[6]          | T[1]);
+    wire ADC_SBC_T1 = !(!IR[0] |                                     !IR[5] | !IR[6] |          T[1]);
     assign AVR_V = ADC_SBC_T1;
     assign CMP = CPXY_ZP_T1 | CPXY_AD_T1 | CMP_T1;
 
@@ -58,14 +58,15 @@ module UM6507_PLA(
     assign IR5_C    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |           IR[6] |  IR[7] | T[0]);
 
     wire ASL_ROL_T  = !(         !IR[1] |                                      IR[6] |  IR[7]);
-    assign ACR_C = CPXY_ZP_T1 | SHIFT_A_T1 | CPXY_AD_T1 | CMP_T1 | ADC_SBC_T1 | (ASL_ROL_T & TW);
-
     wire LR_DI_T    = !(         !IR[1] |                                     !IR[6]);
     assign RMW = ASL_ROL_T | LR_DI_T;
 
+    wire SHIFT_RMW  = !(         !IR[1] |                                               IR[7]);
+    assign ACR_C = CPXY_ZP_T1 | SHIFT_A_T1 | CPXY_AD_T1 | CMP_T1 | ADC_SBC_T1 | (SHIFT_RMW & TW_DELAY);
+
     // 111 - 94
     wire STAXY_TA   = !(                                              IR[5] |  IR[6] | !IR[7] | TA);
-    assign nWR = !(STAXY_TA | TM | TW); // PHPA_T2 | BRK_T4
+    assign nWR = !(STAXY_TA | TW); // TM | PHPA_T2 | BRK_T4
 
     wire ADXY_T3    = !(                           !IR[3] |                                     T[3]);
     wire INDY_T4    = !(                   IR[2] |  IR[3] |                                     T[4]);
@@ -91,6 +92,10 @@ module UM6507_PLA(
     wire AND_T0     = !(!IR[0] |                                     !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign AND = AND_T0 | BIT_T0;
 
+    wire TAX_T0     = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);
+    wire TAY_T0     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);
+    wire GP1_T0     = !(!IR[0] |                                                                T[0]);
+
     wire LDA_T0     = !(!IR[0] |                                     !IR[5] |  IR[6] | !IR[7] | T[0]);
     wire PLA_T0     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] | !IR[6] |  IR[7] | T[0]);
     wire TXA_T0     = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |  IR[6] | !IR[7] | T[0]);
@@ -101,11 +106,12 @@ module UM6507_PLA(
 
     wire A_R_L_R_T0 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |                    IR[7] | T[0]);
     wire ASL_ROL_TM = !(         !IR[1] |                                      IR[6] |  IR[7] | TM);
-    assign SHFT = A_R_L_R_T0 | ASL_ROL_TM;
+    assign SHFT = A_R_L_R_T0 | ASL_ROL_TM | LSR_ROR_TM;
+    assign AC_SB = BIT_T0 | TAX_T0 | TAY_T0 | (GP1_T0 & !LDA_T0) | A_R_L_R_T0;
 
     // 56 - 32
     wire ROL_ROR_T  = !(         !IR[1] |                            !IR[5] |           IR[7]);
-    wire ADC_SBC_T0 = !(!IR[0] |                                     !IR[5] | !IR[6]          | T[0]);
+    wire ADC_SBC_T0 = !(!IR[0] |                                     !IR[5] | !IR[6] |          T[0]);
     assign ADC_SBC = ADC_SBC_T0 | ADC_SBC_T1;
     assign ASRL = ROL_ROR_T | ADC_SBC_T0;
 
