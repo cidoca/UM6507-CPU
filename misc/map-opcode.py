@@ -101,6 +101,8 @@ def pla(i):
     a(EOIC, "EOIC")
 
     # 93 - 77
+    RTS_T5     = not ( I0 or  I1 or  I2 or  I3 or  I4 or nI5 or nI6 or  I7)
+    a(RTS_T5, "RTS_T5")
     BR_T3      = not ( I0 or  I1 or  I2 or  I3 or nI4)
     a(BR_T3, "BR_T3")
     GP1_T2     = not (nI0 or         I2 or  I3 or nI4)
@@ -167,6 +169,10 @@ def pla(i):
     a(CP_INXY_T0, "CP_INXY_T0")
     NOT_DB = SBC_T0 or JSR_T5 or CMP_T0 or CP_INXY_T0
     a(NOT_DB, "NOT_DB")
+    INDX_T4    = not (nI0 or         I2 or  I3 or  I4)
+    a(INDX_T4, "INDX_T4")
+    RTS_I_T    = not ( I0 or  I1 or  I2 or  I3 or  I4 or        nI6 or  I7)
+    a(RTS_I_T, "RTS_I_T")
     JMP_T3     = not ( I0 or  I1 or nI2 or nI3 or  I4 or        nI6 or  I7)
     a(JMP_T3, "JMP_T3")
     SET_C = CMP_T0 or CP_INXY_T0 or JMP_T3

@@ -55,8 +55,9 @@ module CPU_TOP_tb();
     wire INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB;
     wire TA, TM, TW, RMW;
 //    wire C_OUT, HC_OUT, DAA, DSA;
+//    wire ZERO_ADD;
 
-    reg [7:0] mem [0:255];
+    reg [7:0] mem [0:271];
 
     UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST,
         PC,
@@ -66,6 +67,7 @@ module CPU_TOP_tb();
         INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB,
         TA, TM, TW, RMW
 //        C_OUT, HC_OUT, DAA, DSA
+//        ZERO_ADD
     );
 
     always #5 CLK = ~CLK;
@@ -81,7 +83,7 @@ module CPU_TOP_tb();
 
         DB = 0; RST = 1; CLK = 0; #3; RST = 0;
 
-        #200
+        #300
 
         $finish;
     end

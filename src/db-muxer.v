@@ -3,53 +3,69 @@
 
 
 module UM6507_DB_MUXER(
-    output wire [7:0] OUT,
+    output reg  [7:0] OUT,
     input  wire [7:0] DB, PCL, PCH, SB_BUS, P, ACC,
     input  wire DL_DB, PCL_DB, PCH_DB, SB_DB, P_DB, AC_SB
 );
 
-    assign OUT =
-        DL_DB ? DB :
-        PCL_DB ? PCL :
-        PCH_DB ? PCH :
-        SB_DB ? SB_BUS :
-        P_DB ? P :
-        AC_SB ? ACC :
-        8'hFF;
+//    assign OUT =
+//        DL_DB ? DB :
+//        PCL_DB ? PCL :
+//        PCH_DB ? PCH :
+//        SB_DB ? SB_BUS :
+//        P_DB ? P :
+//        AC_SB ? ACC :
+//        8'hFF;
 
-//    always @ (*) begin
-//        OUT = 8'hFF;
-//        if (DL_DB)
-//            OUT = OUT & DB;
-//        if (PCL_DB)
-//            OUT = OUT & PCL;
-//        if (PCH_DB)
-//            OUT = OUT & PCH;
-//        if (SB_DB)
-//            OUT = OUT & SB_BUS;
-//        if (P_DB)
-//            OUT = OUT & P;
-//        if (AC_SB)
-//            OUT = OUT & ACC;
-//    end
+    always @ (*) begin
+        OUT = 8'hFF;
+        if (DL_DB)
+            OUT = OUT & DB;
+        if (PCL_DB)
+            OUT = OUT & PCL;
+        if (PCH_DB)
+            OUT = OUT & PCH;
+        if (SB_DB)
+            OUT = OUT & SB_BUS;
+        if (P_DB)
+            OUT = OUT & P;
+        if (AC_SB)
+            OUT = OUT & ACC;
+    end
 
 endmodule
 
 
 module UM6507_SB_MUXER(
-    output wire [7:0] OUT,
+    output reg  [7:0] OUT,
     input  wire [7:0] DB, ACC, S, X, Y, ALU,
     input  wire DL_DB, SB_DB, S_SB, X_SB, Y_SB, ADD_SB, AC_SB
 );
 
-    assign OUT =
-        DL_DB & SB_DB ? DB :
-        S_SB ? S :
-        X_SB ? X :
-        Y_SB ? Y :
-        ADD_SB ? ALU :
-        AC_SB ? ACC :
-        8'hFF;
+//    assign OUT =
+//        DL_DB & SB_DB ? DB :
+//        S_SB ? S :
+//        X_SB ? X :
+//        Y_SB ? Y :
+//        ADD_SB ? ALU :
+//        AC_SB ? ACC :
+//        8'hFF;
+
+    always @ (*) begin
+        OUT = 8'hFF;
+        if (SB_DB & DL_DB)
+            OUT = OUT & DB;
+        if (S_SB)
+            OUT = OUT & S;
+        if (X_SB)
+            OUT = OUT & X;
+        if (Y_SB)
+            OUT = OUT & Y;
+        if (ADD_SB)
+            OUT = OUT & ALU;
+        if (AC_SB)
+            OUT = OUT & ACC;
+    end
 
 endmodule
 
