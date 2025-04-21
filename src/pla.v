@@ -5,12 +5,12 @@
 module UM6507_PLA(
     output wire PRE_2CYCLES,
     output wire IMPL, CLV, IR5_D,
-    output wire AVR_V, CMP, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
+    output wire AVR_V, CMP, BIT_T0, BIT_T1, ZPDXY_T3, TA, IR5_C, ACR_C, RMW,
     output wire nWR, ADXY_T3, EOIC,
     output wire RTS_T5, WREA, BR3, ADXY2, ZPG, LSR, AC_DB,
     output wire AND, SB_AC, SHFT, AC_SB,
     output wire ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, XOR,
-    output wire INC,
+    output wire INC, ADL_ADD,
     output wire SB_Y, S_SB, SB_X, TXS, X_SB,
     output wire Y_SB, STXY,
     input  wire [7:0] IR, DB_IN,
@@ -52,7 +52,7 @@ module UM6507_PLA(
     assign BIT_T0   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign BIT_T1   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[1]);
 
-    wire ZPDXY_T3   = !(                  !IR[2] |  IR[3] | !IR[4] |                            T[3]);
+    assign ZPDXY_T3 = !(                  !IR[2] |  IR[3] | !IR[4] |                            T[3]);
     assign TA = !(ADXY_T4 | IND_T5 | ZPD_T2 | AD_T3 | ZPDXY_T3);
 
     assign IR5_C    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |           IR[6] |  IR[7] | T[0]);
@@ -156,6 +156,11 @@ module UM6507_PLA(
     wire INDY_T4_2  = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[4]);
     wire INDX_T3    = !(!IR[0] |           IR[2] |  IR[3] |  IR[4] |                            T[3]);
     assign INC = INC_TM | PLP_PLA | ADXY_T3_2 | INDY_T2 | INDY_T4_2 | INDX_T3;
+
+    wire RTI_T4     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] | !IR[6] |  IR[7] | T[4]);
+    wire BRK_JSR_T4 = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |           IR[6] |  IR[7] | T[4]);
+    wire ZP_T2      = !(                            IR[3] |                                     T[2]);
+    assign ADL_ADD = INDX_T3 | RTI_T4 | BRK_JSR_T4 | (ZP_T2 & T[0]);    // [INCOMPLETE]
 
     // 23 - 9
     wire LDY_T0     = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);

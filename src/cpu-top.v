@@ -31,16 +31,16 @@ module UM6507_TOP(
     UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);
 
     wire PRE_2CYCLES, IMPL, CLV, IR5_D, AVR_V, CMP, BIT_T0, BIT_T1, IR5_C, ACR_C, ADXY_T3, EOIC, RTS_T5, WREA, BR3;
-    wire ADXY2, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB, SET_C, INC, TXS, AND, OR, ADD_0, XOR, STXY;
+    wire ADXY2, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB, SET_C, INC, TXS, AND, OR, ADD_0, XOR, STXY, ZPDXY_T3;
     UM6507_PLA pla(
         PRE_2CYCLES,
         IMPL, CLV, IR5_D,
-        AVR_V, CMP, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
+        AVR_V, CMP, BIT_T0, BIT_T1, ZPDXY_T3, TA, IR5_C, ACR_C, RMW,
         nWR, ADXY_T3, EOIC,
         RTS_T5, WREA, BR3, ADXY2, ZPG, LSR, AC_DB,
         AND, SB_AC, SHFT, AC_SB,
         ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, XOR,
-        INC,
+        INC, ADL_ADD,
         SB_Y, S_SB, SB_X, TXS, X_SB,
         Y_SB, STXY,
         IR, DB_IN, T, TM, TW, TW_DELAY);
@@ -108,12 +108,12 @@ module UM6507_TOP(
     // ADD_ADL = (32 pgx) & (27 noadl!) [COMPLETE]
 
 
-    assign ADH_ABH = !(TM | TW);
     assign ADL_ABL = !(TM | TW);    // (31 pgcr!)
+    assign ADH_ABH = !(TM | TW) & !ZPDXY_T3;
     assign DL_DB = RW & (TW | !(IMPL | !(T[0] | ADXY2)));
     assign SB_DB = SHFT | STXY | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY));
     assign nDB_ADD = NOT_DB;
-    assign LAST_CYCLE = PRE_2CYCLES | (ZPG & T[2] & !RMW) | (WREA & !RMW) | TW;  // WREA not right !!!!
+    assign LAST_CYCLE = PRE_2CYCLES | (!TA & !RMW) | TW;
     assign INC_PC = !RST & (T[1] | (T[2] & !IMPL) | ADXY_T3);
     assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW));
     assign ADD_SB = T[1] | TW_DELAY;   // Check this !!!!
@@ -134,7 +134,6 @@ module UM6507_TOP(
     assign SB_ADH = 0, ONE_ADH = 0;
     assign S_ADL = 0;
     assign PCL_DB = 0, PCH_DB = 0, P_DB = 0;
-    assign ADL_ADD = 0;
 
     ////////////// DEBUG ///////////////
 

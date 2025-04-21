@@ -199,6 +199,12 @@ def pla(i):
     a(INDX_T3, "INDX_T3")
     INC = INC_TM or PLP_PLA or ADXY_T3 or INDY_T2 or INDY_T4 or INDX_T3
     a(INC, "INC")
+    RTI_T4     = not ( I0 or  I1 or  I2 or  I3 or  I4 or  I5 or nI6 or  I7)
+    a(RTI_T4, "RTI_T4")
+    BRK_JSR_T4 = not ( I0 or  I1 or  I2 or  I3 or  I4 or         I6 or  I7)
+    a(BRK_JSR_T4, "BRK_JSR_T4")
+    BRK_RTJ_T3 = not ( I0 or  I1 or  I2 or         I4 or nI5 or         I7)
+    a(BRK_RTJ_T3, "BRK_RTJ_T3")
 
     # 23 - 9
     LDY_T0     = not ( I0 or  I1 or                I4 or nI5 or  I6 or nI7)
