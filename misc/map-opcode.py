@@ -105,7 +105,7 @@ def pla(i):
     a(RTS_T5, "RTS_T5")
     BR_T3      = not ( I0 or  I1 or  I2 or  I3 or nI4)
     a(BR_T3, "BR_T3")
-    GP1_T2     = not (nI0 or         I2 or  I3 or nI4)
+    GP1_T2     = not (nI0 or         I2 or  I3)
     a(GP1_T2, "GP1_T2")
     ZPD_XY_T2  = not (              nI2 or  I3)
     a(ZPD_XY_T2, "ZPD_XY_T2")
