@@ -24,8 +24,22 @@
 `define SET_FLAG_D(D) \
     DB = (D) ? 8'hF8 : 8'hD8; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5;   // SED/CLD
 
+`define SET_FLAG_V(V) \
+    if (V) begin \
+        `SET_FLAG_D(0)  /* CLD */ \
+        `LOAD_IMM(8'hA9, 8'h64) /* LDA #64 */ \
+        DB = 8'h69; CLK = 1; #5; CLK = 0; #5; DB = 8'h72; CLK = 1; #5; CLK = 0; #5; /* ADC #72 */ \
+        DB = 8'hEA; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5; /* NOP */ \
+    end else begin \
+        DB = 8'hB8; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5; /* CLV */ \
+    end
+
 `define LOAD_IMM(OPCODE, IMM) \
     DB = (OPCODE); CLK = 1; #5; CLK = 0; #5; DB = (IMM); CLK = 1; #5; CLK = 0; #5;  // LDx #
+
+`define LOAD_SP(VALUE) \
+    `LOAD_IMM(8'hA2, VALUE) /* LDX # */ \
+    DB = 8'h9A; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5;  // TXS
 
 `define _TEST_ALU_IMM(OPCODE, ACC, IMM, CARRY, RESULT, FLAG_MASK, FLAG) \
     `SET_FLAG_C(CARRY) /* SEC/CLC */ \
@@ -278,6 +292,37 @@
     DB = 8'hEA; CLK = 1; #5; CLK = 0; #5; /* NOP */ \
     `TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h7C) | (FLAG)) \
     CLK = 1; #5; CLK = 0; #5;
+
+`define _TEST_PHA(ACC, SP) \
+    `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
+    `LOAD_SP(SP) /* LDX #/TXS */ \
+    `SAVE_CURRENT_STATE \
+    DB = 8'h48; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5; /* PHA */ \
+    `TEST_STORE({ 8'h01, SP }, ACC) CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = SP - 1; \
+    `TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
+
+`define _TEST_PHP(ACC, OVERFLOW, DECIMAL, CARRY, SP, FLAG) \
+    `LOAD_SP(SP) /* LDX #/TXS */ \
+    `SET_FLAG_V(OVERFLOW) /* CLV/ADD */ \
+    `SET_FLAG_D(DECIMAL) /* CLD/SED */ \
+    `SET_FLAG_C(CARRY)  /* CLC/SEC */ \
+    `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
+    `SAVE_CURRENT_STATE \
+    DB = 8'h08; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5; /* PHP */ \
+    `TEST_STORE({ 8'h01, SP }, FLAG) CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = SP - 1; \
+    `TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
+
+`define _TEST_PULL(PLA, MEM_VALUE, SP, FLAG_MASK, FLAG) \
+    `LOAD_SP(SP) /* LDX #/TXS */ \
+    `SAVE_CURRENT_STATE \
+    DB = PLA ? 8'h68 : 8'h28; CLK = 1; #5; CLK = 0; #5; /* PLA/PLP */ \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 8'h01, SP }) CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = SP + 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5; \
+    `TEST(LAST_ADDR + 1, PLA ? (MEM_VALUE) : LAST_A, LAST_X, LAST_Y, ADDR8, (LAST_P & (FLAG_MASK)) | (FLAG)) \
 
 module OPCODE_tb();
     reg  RST = 1, CLK = 0;
@@ -787,25 +832,17 @@ module OPCODE_tb();
             RESET();
             $display("CLV [B8]");
 
-            DB = 8'h18; CLK = 1; #5; CLK = 0; #5;
-            CLK = 1; #5; CLK = 0; #5;               // CLC
-
-            DB = 8'hD8; CLK = 1; #5; CLK = 0; #5;
-            CLK = 1; #5; CLK = 0; #5;               // CLD
-
-            DB = 8'hA9; CLK = 1; #5; CLK = 0; #5;
-            DB = 8'h64; CLK = 1; #5; CLK = 0; #5;   // LDA #64
-
-            DB = 8'h69; CLK = 1; #5; CLK = 0; #5;
             `SAVE_CURRENT_STATE
-            DB = 8'h72; CLK = 1; #5; CLK = 0; #5;   // ADC #72
+            `SET_FLAG_V(0)
+            `TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hBF)            // v
 
-            DB = 8'hB8; CLK = 1; #5; CLK = 0; #5;
-            `TEST(LAST_ADDR + 2, 8'hD6, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'h3C) | 8'hC0)   // NzcV
+            `SET_FLAG_V(1)
+            if ((P_OUT & 8'h40) != 8'h40)                                                   // V
+                $display("### EXPECTED overflow flag LINE %ld", `__LINE__);
+
             `SAVE_CURRENT_STATE
-            CLK = 1; #5; CLK = 0; #5;               // CLV
-            `TEST(LAST_ADDR + 0, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hBF)            // v
-
+            `SET_FLAG_V(0)
+            `TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hBF)            // v
         end
     endtask
 
@@ -1708,6 +1745,60 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_PHA();
+        begin
+            RESET();
+            $display("PHA [48]");
+
+            `_TEST_PHA(8'h5D, 8'hFF);
+            `_TEST_PHA(8'h83, 8'hCD);
+            `_TEST_PHA(8'h25, 8'h42);
+            `_TEST_PHA(8'h11, 8'h00);
+        end
+    endtask
+
+    task TEST_PHP();
+        begin
+            RESET();
+            $display("PHP [08]");
+
+            `_TEST_PHP(8'h02, 0, 0, 0, 8'hFF, 8'h34);
+            `_TEST_PHP(8'h00, 0, 1, 0, 8'hB5, 8'h3E);
+            `_TEST_PHP(8'h80, 0, 0, 1, 8'h73, 8'hB5);
+            `_TEST_PHP(8'h00, 0, 1, 1, 8'h38, 8'h3F);
+            `_TEST_PHP(8'h02, 1, 0, 0, 8'hFF, 8'h74);
+            `_TEST_PHP(8'h00, 1, 1, 0, 8'hB5, 8'h7E);
+            `_TEST_PHP(8'h80, 1, 0, 1, 8'h73, 8'hF5);
+            `_TEST_PHP(8'h00, 1, 1, 1, 8'h38, 8'h7F);
+        end
+    endtask
+
+    task TEST_PLA();
+        begin
+            RESET();
+            $display("PLA [68]");
+
+            `_TEST_PULL(1, 8'h00, 8'hFA, 8'h7D, 8'h02);
+            `_TEST_PULL(1, 8'h3E, 8'h58, 8'h7D, 8'h00);
+            `_TEST_PULL(1, 8'h92, 8'hFF, 8'h7D, 8'h80);
+        end
+    endtask
+
+    task TEST_PLP();
+        begin
+            RESET();
+            $display("PLP [28]");
+
+            `_TEST_PULL(0, 8'h00, 8'hFA, 8'h34, 8'h00);
+            `_TEST_PULL(0, 8'hFF, 8'h58, 8'h34, 8'hCB);
+            `_TEST_PULL(0, 8'h80, 8'hFF, 8'h34, 8'h80);
+            `_TEST_PULL(0, 8'h40, 8'h35, 8'h34, 8'h40);
+            `_TEST_PULL(0, 8'h08, 8'h04, 8'h34, 8'h08);
+            `_TEST_PULL(0, 8'h02, 8'hBA, 8'h34, 8'h02);
+            `_TEST_PULL(0, 8'h01, 8'h66, 8'h34, 8'h01);
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLD_SED();
@@ -1786,6 +1877,11 @@ module OPCODE_tb();
         TEST_LDA_INDX();
         TEST_CMP_INDX();
         TEST_SBC_INDX();
+
+        TEST_PHA();
+        TEST_PHP();
+        TEST_PLA();
+        TEST_PLP();
 
 //        _TEST_LAS();
 //        _TEST_LAX();

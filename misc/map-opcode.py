@@ -71,6 +71,9 @@ def pla(i):
     ADC_SBC_T1 = not (nI0 or                             nI5 or nI6)
     a(ADC_SBC_T1, "ADC_SBC_T1")
 
+    PLP_TX     = not ( I0 or  I1 or  I2 or nI3 or  I4 or nI5 or  I6 or  I7)
+    a(PLP_TX, "PLP_TX")
+
     zpdXY_T3   = not (nI2 or I3 or nI4)
     a(zpdXY_T3, "zpdXY_T3")
     TA = adXY_T4 or ind_T5 or zpd_T2 or ad_T3 or zpdXY_T3
@@ -90,6 +93,9 @@ def pla(i):
     a(SHIFT_RMW, "SHIFT_RMW")
 
     # 111 - 94
+    PHP_T      = not ( I0 or  I1 or  I2 or nI3 or  I4 or  I5 or  I6 or  I7)
+    a(PHP_T, "PHP_T")
+
     STAXY_TA   = not (                                    I5 or  I6 or nI7)
     a(STAXY_TA, "STAXY_TA")
 
@@ -147,6 +153,8 @@ def pla(i):
     a(TYA_T0, "TYA_T0")
     SB_A = LDA_T0 or PLA_T0 or TXA_T0 or ROLRORA_T1 or ADC_SBC_T1 or AND_ORA_T1 or TYA_T0
     a(SB_A, "SB_A")
+    JSR_PHL_T2 = not ( I0 or  I1 or  I2 or         I4 or                I7)
+    a(JSR_PHL_T2, "JSR_PHL_T2")
     A_R_L_R_T0 = not (       nI1 or  I2 or nI3 or  I4 or                I7)
     a(A_R_L_R_T0, "ASL_ROL_LSR_ROR_A_T0");
     SHFT = A_R_L_R_T0 or ASL_ROL_T
@@ -205,6 +213,10 @@ def pla(i):
     a(BRK_JSR_T4, "BRK_JSR_T4")
     BRK_RTJ_T3 = not ( I0 or  I1 or  I2 or         I4 or nI5 or         I7)
     a(BRK_RTJ_T3, "BRK_RTJ_T3")
+    PHP_PHA    = not ( I0 or  I1 or  I2 or nI3 or  I4 or  I5 or         I7)
+    a(PHP_PHA, "PHP_PHA")
+    BRJP_T2    = not ( I0 or  I1 or  I2 or         I4 or                I7)
+    a(BRJP_T2, "BRJP_T2")
 
     # 23 - 9
     LDY_T0     = not ( I0 or  I1 or                I4 or nI5 or  I6 or nI7)

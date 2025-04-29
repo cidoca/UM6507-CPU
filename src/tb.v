@@ -49,23 +49,31 @@ module CPU_TOP_tb();
     wire RW;
     reg  [7:0] DB;
     wire [15:0] ADDRESS, PC;
-    wire [7:0] DB_OUT, SB_BUS, ADH_BUS, ADL_BUS, ALU_OUT, DAA_OUT;
+    wire [7:0] DB_OUT, SB_BUS, ADL_BUS, ADH_BUS;
+    wire [7:0] ALU_OUT; //, DAA_OUT;
     wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
     wire [5:0] T;
-    wire INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB;
-    wire TA, TM, TW, RMW;
+    wire INC_PC, SB_DB;
+    wire ADL_ADD, ADD_ADL;
+    wire S_SB, SB_S, S_ADL;
+//    wire SB_Y, SB_X, Y_SB, X_SB;
+//    wire TA, TM, TW, RMW;
 //    wire C_OUT, HC_OUT, DAA, DSA;
 //    wire ZERO_ADD;
 
-    reg [7:0] mem [0:271];
+    reg [7:0] mem [0:511];
 
-    UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST,
-        PC,
-        S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT,
-        SB_BUS, ADH_BUS, ADL_BUS, ALU_OUT, DAA_OUT,
-        T,
-        INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB,
-        TA, TM, TW, RMW
+    UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST
+        , PC
+        , S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT
+        , SB_BUS, ADL_BUS, ADH_BUS
+        , ALU_OUT //DAA_OUT,
+        , T
+        , INC_PC, SB_DB
+        , ADL_ADD, ADD_ADL
+        , S_SB, SB_S, S_ADL
+//        , SB_Y, SB_X, Y_SB, X_SB
+//        TA, TM, TW, RMW
 //        C_OUT, HC_OUT, DAA, DSA
 //        ZERO_ADD
     );

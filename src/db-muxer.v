@@ -5,7 +5,7 @@
 module UM6507_DB_MUXER(
     output reg  [7:0] OUT,
     input  wire [7:0] DB, PCL, PCH, SB_BUS, P, ACC,
-    input  wire DL_DB, PCL_DB, PCH_DB, SB_DB, P_DB, AC_SB
+    input  wire DL_DB, PCL_DB, PCH_DB, SB_DB, P_DB, AC_DB
 );
 
 //    assign OUT =
@@ -29,7 +29,7 @@ module UM6507_DB_MUXER(
             OUT = OUT & SB_BUS;
         if (P_DB)
             OUT = OUT & P;
-        if (AC_SB)
+        if (AC_DB)
             OUT = OUT & ACC;
     end
 

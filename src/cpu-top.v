@@ -11,11 +11,14 @@ module UM6507_TOP(
 
     , output wire [15:0] PC_DBG
     , output wire [7:0] S_OUT_DBG, X_OUT_DBG, Y_OUT_DBG, A_OUT_DBG, P_DBG
-    , output wire [7:0] SB_BUS_DBG, ADH_BUS_DBG, ADL_BUS_DBG
-    , output wire [7:0] ALU_OUT_DBG, DAA_OUT_DBG
+    , output wire [7:0] SB_BUS_DBG, ADL_BUS_DBG, ADH_BUS_DBG
+    , output wire [7:0] ALU_OUT_DBG //, DAA_OUT_DBG
     , output wire [5:0] T_DBG
-    , output wire INC_PC_DBG, S_SB_DBG, SB_Y_DBG, SB_X_DBG, Y_SB_DBG, X_SB_DBG, SB_DB_DBG
-    , output wire TA_DBG, TM_DBG, TW_DBG, RMW_DBG
+    , output wire INC_PC_DBG, SB_DB_DBG
+    , output wire ADL_ADD_DBG, ADD_ADL_DBG
+    , output wire S_SB_DBG, SB_S_DBG, S_ADL_DBG
+//    , output wire SB_Y_DBG, SB_X_DBG, Y_SB_DBG, X_SB_DBG
+//    , output wire TA_DBG, TM_DBG, TW_DBG, RMW_DBG
 //    , output wire C_OUT_DBG, HC_OUT_DBG, DAA_DBG, DSA_DBG
 //    , output wire ZERO_ADD_DBG
 );
@@ -31,18 +34,18 @@ module UM6507_TOP(
     wire [7:0] IR;
     UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);
 
-    wire PRE_2CYCLES, IMPL, CLV, IR5_D, AVR_V, CMP, BIT_T0, BIT_T1, IR5_C, ACR_C, ADXY_T3, EOIC, RTS_T5, WREA, BR3;
-    wire ADXY2, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB, SET_C, INC, NO_ABH, NO_ADL, TXS, AND, OR, ADD_0, DLDB;
-    wire XOR, STXY;
+    wire PRE_2CYCLES, STACK, IMPL, CLV, IR5_D, AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, IR5_C, ACR_C;
+    wire ADXY_T3, EOIC, RTS_T5, WREA, BR3, ADXY2, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB;
+    wire SET_C, INC, NO_ABH, NO_ADL, STKOP, STACK_END, TXS, AND, OR, ADD_0, DLDB, XOR, STXY;
     UM6507_PLA pla(
         PRE_2CYCLES,
-        IMPL, CLV, IR5_D,
-        AVR_V, CMP, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
-        nWR, ADXY_T3, EOIC,
+        STACK, IMPL, CLV, IR5_D,
+        AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
+        P_DB, nWR, ADXY_T3, EOIC,
         RTS_T5, WREA, BR3, ADXY2, ZPG, LSR, AC_DB,
-        AND, SB_AC, SHFT, AC_SB,
+        AND, SB_AC, S_ADL, SHFT, AC_SB,
         ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, DLDB, XOR,
-        INC, NO_ABH, ADL_ADD, NO_ADL,
+        INC, NO_ABH, ADL_ADD, NO_ADL, STKOP, STACK_END,
         SB_Y, S_SB, SB_X, TXS, X_SB,
         Y_SB, STXY,
         IR, DB_IN, T, TM, TW, TW_DELAY);
@@ -112,42 +115,45 @@ module UM6507_TOP(
 
     assign ADL_ABL = !(TM | TW);    // (31 pgcr!)
     assign ADH_ABH = !(TM | TW | NO_ABH);
-    assign DL_DB = RW & (TW | !(IMPL | !(T[0] | ADXY2)) | DLDB);
+    assign DL_DB = RW & (TW | !((IMPL & !STACK) | !(T[0] | ADXY2)) | DLDB);
     assign SB_DB = SHFT | STXY | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY));
     assign nDB_ADD = NOT_DB;
-    assign LAST_CYCLE = PRE_2CYCLES | (!TA & !RMW) | TW;
+    assign LAST_CYCLE = PRE_2CYCLES | STACK_END | (!TA & !RMW) | TW;
     assign INC_PC = !RST & (T[1] | (T[2] & !IMPL) | ADXY_T3);
     assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW));
-    assign ADD_SB = T[1] | TW_DELAY;   // Check this !!!!
-    assign SB_S = TXS;
-    assign DB7_N = ACR_C | SB_AC | SB_X | SB_Y | BIT_T0 | TW_DELAY;
+    assign ADD_SB = T[1] | STKOP | TW_DELAY;
+    assign SB_S = TXS | STKOP;  // [INCOMPLETE]
+    assign DB7_N = ACR_C | SB_AC | SB_X | SB_Y | BIT_T0 | DB_PS | TW_DELAY;
     assign DBZ_Z = ACR_C | SB_AC | SB_X | SB_Y | BIT_T1 | TW_DELAY;
-    assign DB6_V = BIT_T0;
+    assign DB6_V = BIT_T0 | DB_PS;
+    assign DB_ZDI = DB_PS;
+    assign DB0_C = DB_PS;    // Could use DB_ZDI
     assign DAA = P_OUT[3] & ADC_SBC & !SBC;
     assign DSA = P_OUT[3] & SBC;
     assign DL_ADL = ZPG;
     assign DL_ADH = WREA;
     assign ZERO_ADH = ZPG;
+    assign ONE_ADH = S_ADL;
     assign ZERO_ADD = INC | ADD_0;
     assign ADD_ADL = NO_ADL; // [INCOMPLETE]
 
-    assign DB_ZDI = 0, DB0_C = 0;
     assign ADL_PCL = 0, ADH_PCH = 0;
-    assign SB_ADH = 0, ONE_ADH = 0;
-    assign S_ADL = 0;
-    assign PCL_DB = 0, PCH_DB = 0, P_DB = 0;
+    assign SB_ADH = 0;
+    assign PCL_DB = 0, PCH_DB = 0;
 
     ////////////// DEBUG ///////////////
 
     assign PC_DBG = { PCH_OUT, PCL_OUT };
-    assign T_DBG = T, INC_PC_DBG = INC_PC, P_DBG = P_OUT;
+    assign S_OUT_DBG = S_OUT, X_OUT_DBG = X_OUT, Y_OUT_DBG = Y_OUT, A_OUT_DBG = A_OUT, P_DBG = P_OUT;
     assign SB_BUS_DBG = SB_BUS, ADH_BUS_DBG = ADH_BUS, ADL_BUS_DBG = ADL_BUS;
-    assign S_OUT_DBG = S_OUT, X_OUT_DBG = X_OUT, Y_OUT_DBG = Y_OUT, A_OUT_DBG = A_OUT;
-    assign ALU_OUT_DBG = ALU_OUT, DAA_OUT_DBG = DAA_OUT;
-    assign S_SB_DBG = S_SB, SB_Y_DBG = SB_Y, SB_X_DBG = SB_X, Y_SB_DBG = Y_SB, X_SB_DBG = X_SB;
-    assign SB_DB_DBG = SB_DB;
+    assign ALU_OUT_DBG = ALU_OUT; //, DAA_OUT_DBG = DAA_OUT;
+    assign T_DBG = T;
+    assign INC_PC_DBG = INC_PC, SB_DB_DBG = SB_DB;
+    assign ADL_ADD_DBG = ADL_ADD, ADD_ADL_DBG = ADD_ADL;
+    assign S_SB_DBG = S_SB, SB_S_DBG = SB_S, S_ADL_DBG = S_ADL;
+//    assign SB_Y_DBG = SB_Y, SB_X_DBG = SB_X, Y_SB_DBG = Y_SB, X_SB_DBG = X_SB;
+//    assign TA_DBG = TA, TM_DBG = TM, TW_DBG = TW, RMW_DBG = RMW;
 //    assign C_OUT_DBG = C_OUT, HC_OUT_DBG = HC_OUT, DAA_DBG = DAA, DSA_DBG = DSA;
-    assign TA_DBG = TA, TM_DBG = TM, TW_DBG = TW, RMW_DBG = RMW;
 //    assign ZERO_ADD_DBG = ZERO_ADD;
 
 endmodule
