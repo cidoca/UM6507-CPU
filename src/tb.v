@@ -55,10 +55,11 @@ module CPU_TOP_tb();
     wire [5:0] T;
     wire INC_PC, SB_DB;
     wire ADL_ADD, ADD_ADL;
-    wire S_SB, SB_S, S_ADL;
+    wire BTKN, nBFW;
+//    wire S_SB, SB_S, S_ADL;
 //    wire SB_Y, SB_X, Y_SB, X_SB;
 //    wire TA, TM, TW, RMW;
-//    wire C_OUT, HC_OUT, DAA, DSA;
+    wire C_IN, C_OUT; //, HC_OUT, DAA, DSA;
 //    wire ZERO_ADD;
 
     reg [7:0] mem [0:511];
@@ -71,11 +72,12 @@ module CPU_TOP_tb();
         , T
         , INC_PC, SB_DB
         , ADL_ADD, ADD_ADL
-        , S_SB, SB_S, S_ADL
+        , BTKN, nBFW
+//        , S_SB, SB_S, S_ADL
 //        , SB_Y, SB_X, Y_SB, X_SB
-//        TA, TM, TW, RMW
-//        C_OUT, HC_OUT, DAA, DSA
-//        ZERO_ADD
+//        , TA, TM, TW, RMW
+        , C_IN, C_OUT //, HC_OUT, DAA, DSA
+//        , ZERO_ADD
     );
 
     always #5 CLK = ~CLK;

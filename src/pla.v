@@ -7,8 +7,8 @@ module UM6507_PLA(
     output wire STACK, IMPL, CLV, IR5_D,
     output wire AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
     output wire PS_DB, nWR, ADXY_T3, EOIC,
-    output wire RTS_T5, WREA, BR3, ADXY2, ZPG, LSR, AC_DB,
-    output wire AND, SB_AC, S_ADL, SHFT, AC_SB,
+    output wire RTS_T5, WREA, BR, ADXY2, ZPG, LSR, AC_DB,
+    output wire PGX, AND, SB_AC, S_ADL, SHFT, AC_SB,
     output wire ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, DLDB, XOR,
     output wire INC, NO_ABH, ADL_ADD, NO_ADL, STKOP, STACK_END,
     output wire SB_Y, S_SB, SB_X, TXS, X_SB,
@@ -86,8 +86,7 @@ module UM6507_PLA(
     assign RTS_T5   = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] | !IR[5] | !IR[6] |  IR[7] | T[5]);
     assign WREA = INDY_T4 | ADXY_T3 | INDX_T5;
 
-    wire BR_T3      = !( IR[0] |  IR[1] |  IR[2] |  IR[3] | !IR[4] |                            T[3]);
-    assign BR3 = BR_T3;
+    assign BR       = !( IR[0] |  IR[1] |  IR[2] |  IR[3] | !IR[4]);
 
     wire ADXY_T2    = !(                           !IR[3] |                                     T[2] | STACK);
     assign ADXY2 = ADXY_T2;
@@ -105,6 +104,9 @@ module UM6507_PLA(
     assign AC_DB = STA_TA | PHA_T2;
 
     // 76 - 58
+    wire INDY_T5    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[5]);
+    assign PGX = (BR & !T[0]) | INDY_T5 | ADXY_T4;
+
     wire AND_T0     = !(!IR[0] |                                     !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign AND = AND_T0 | BIT_T0;
 
@@ -156,7 +158,7 @@ module UM6507_PLA(
     wire PLP_PLA    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |           IR[7]);
     wire JMP_T      = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] |  IR[7]);
     assign ADD_0 = INDX_T4 | RTS_I_T | AD_T2 | JSR_T2 | JMP_T;
-    assign DLDB = INDY_T3 | INDX_T4 | RTS_I_T | JSR_T2;   // [INCOMPLETE]
+    assign DLDB = INDY_T3 | INDX_T4 | RTS_I_T | JSR_T2 | (BR & !T[2]);   // [INCOMPLETE]
 
     wire EOR_T0     = !(!IR[0] |                                      IR[5] | !IR[6] |  IR[7] | T[0]);
     assign XOR = EOR_T0;
