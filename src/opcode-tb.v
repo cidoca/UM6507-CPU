@@ -335,6 +335,43 @@
     `JUMP(LOW_ADDR, HIGH_ADDR) \
     `TEST({ HIGH_ADDR, LOW_ADDR }, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
+`define PRE_BRANCH(OPCODE, LOW_JMP_ADDR, HIGH_JMP_ADDR, BR_OFFSET) \
+    `JUMP(LOW_JMP_ADDR, HIGH_JMP_ADDR) \
+    `SAVE_CURRENT_STATE \
+    DB = (OPCODE); CLK = 1; #5; CLK = 0; #5; /* OPCODE */ \
+    DB = (BR_OFFSET); CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS(LAST_ADDR + 2)
+
+`define _TEST_BRANCH2(OPCODE) \
+    `PRE_BRANCH(OPCODE, $random, $random, $random) \
+    DB = 8'hEA; CLK = 1; #5; CLK = 0; #5; /* NOP */ \
+    `TEST_ADDRESS(LAST_ADDR + 3) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+
+`define _TEST_BRANCH3(OPCODE, LOW_JMP_ADDR, BR_OFFSET, LOW_BR_ADDR) \
+    HIGH_ADDR = $random; \
+    `PRE_BRANCH(OPCODE, LOW_JMP_ADDR, HIGH_ADDR, BR_OFFSET) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ HIGH_ADDR, LOW_BR_ADDR }) \
+    DB = 8'hEA; CLK = 1; #5; CLK = 0; #5; /* NOP */ \
+    ADDR8 = LOW_BR_ADDR + 1; \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST({ HIGH_ADDR, ADDR8 }, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+
+`define _TEST_BRANCH4(OPCODE, LOW_JMP_ADDR, HIGH_JMP_ADDR, BR_OFFSET, LOW_BR_ADDR, HIGH_BR_ADDR) \
+    `PRE_BRANCH(OPCODE, LOW_JMP_ADDR, HIGH_JMP_ADDR, BR_OFFSET) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ HIGH_JMP_ADDR, LOW_BR_ADDR }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ HIGH_BR_ADDR, LOW_BR_ADDR }) \
+    DB = 8'hEA; CLK = 1; #5; CLK = 0; #5; /* NOP */ \
+    ADDR8 = LOW_BR_ADDR + 1; \
+    `TEST_ADDRESS({ HIGH_BR_ADDR, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST({ HIGH_BR_ADDR, ADDR8 }, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+
 
 module OPCODE_tb();
     reg  RST = 1, CLK = 0;
@@ -1829,6 +1866,130 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_BPL_BMI();
+        begin
+            RESET();
+            $display("BPL [10]");
+
+            `LOAD_IMM(8'hA9, 8'h80);
+            `_TEST_BRANCH2(8'h10);
+
+            `LOAD_IMM(8'hA9, 8'h40);
+            `_TEST_BRANCH3(8'h10, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'h10, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'h10, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'h10, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'h10, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'h10, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+
+            $display("BMI [30]");
+
+            `LOAD_IMM(8'hA9, 8'h40);
+            `_TEST_BRANCH2(8'h30);
+
+            `LOAD_IMM(8'hA9, 8'h80);
+            `_TEST_BRANCH3(8'h30, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'h30, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'h30, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'h30, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'h30, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'h30, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+        end
+    endtask
+
+    task TEST_BVC_BVS();
+        begin
+            RESET();
+            $display("BVC [50]");
+
+            `SET_FLAG_V(1);
+            `_TEST_BRANCH2(8'h50);
+
+            `SET_FLAG_V(0);
+            `_TEST_BRANCH3(8'h50, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'h50, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'h50, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'h50, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'h50, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'h50, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+
+            $display("BVS [70]");
+
+            `SET_FLAG_V(0);
+            `_TEST_BRANCH2(8'h70);
+
+            `SET_FLAG_V(1);
+            `_TEST_BRANCH3(8'h70, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'h70, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'h70, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'h70, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'h70, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'h70, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+        end
+    endtask
+
+    task TEST_BCC_BCS();
+        begin
+            RESET();
+            $display("BCC [90]");
+
+            `SET_FLAG_C(1);
+            `_TEST_BRANCH2(8'h90);
+
+            `SET_FLAG_C(0);
+            `_TEST_BRANCH3(8'h90, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'h90, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'h90, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'h90, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'h90, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'h90, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+
+            $display("BCS [B0]");
+
+            `SET_FLAG_C(0);
+            `_TEST_BRANCH2(8'hB0);
+
+            `SET_FLAG_C(1);
+            `_TEST_BRANCH3(8'hB0, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'hB0, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'hB0, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'hB0, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'hB0, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'hB0, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+        end
+    endtask
+
+    task TEST_BNE_BEQ();
+        begin
+            RESET();
+            $display("BNE [D0]");
+
+            `LOAD_IMM(8'hA9, 8'h00);
+            `_TEST_BRANCH2(8'hD0);
+
+            `LOAD_IMM(8'hA9, 8'h40);
+            `_TEST_BRANCH3(8'hD0, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'hD0, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'hD0, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'hD0, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'hD0, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'hD0, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+
+            $display("BEQ [F0]");
+
+            `LOAD_IMM(8'hA9, 8'h40);
+            `_TEST_BRANCH2(8'hF0);
+
+            `LOAD_IMM(8'hA9, 8'h00);
+            `_TEST_BRANCH3(8'hF0, 8'h40, 8'h20, 8'h62);
+            `_TEST_BRANCH3(8'hF0, 8'h40, 8'hE0, 8'h22);
+            `_TEST_BRANCH3(8'hF0, 8'hC0, 8'h20, 8'hE2);
+            `_TEST_BRANCH3(8'hF0, 8'hC0, 8'hE0, 8'hA2);
+            `_TEST_BRANCH4(8'hF0, 8'hE0, 8'h55, 8'h40, 8'h22, 8'h56);
+            `_TEST_BRANCH4(8'hF0, 8'h20, 8'hCD, 8'hC0, 8'hE2, 8'hCC);
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLD_SED();
@@ -1914,6 +2075,11 @@ module OPCODE_tb();
         TEST_PLP();
 
         TEST_JMP_ABS();
+
+        TEST_BPL_BMI();
+        TEST_BVC_BVS();
+        TEST_BCC_BCS();
+        TEST_BNE_BEQ();
 
 //        _TEST_LAS();
 //        _TEST_LAX();
