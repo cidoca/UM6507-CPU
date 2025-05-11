@@ -41,6 +41,11 @@
     `LOAD_IMM(8'hA2, VALUE) /* LDX # */ \
     DB = 8'h9A; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5;  // TXS
 
+`define JUMP(LADDR, HADDR) \
+    DB = 8'h4C; CLK = 1; #5; CLK = 0; #5; /* JMP abs */ \
+    DB = LADDR; CLK = 1; #5; CLK = 0; #5; \
+    DB = HADDR; CLK = 1; #5; CLK = 0; #5;
+
 `define _TEST_ALU_IMM(OPCODE, ACC, IMM, CARRY, RESULT, FLAG_MASK, FLAG) \
     `SET_FLAG_C(CARRY) /* SEC/CLC */ \
     `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
@@ -323,6 +328,13 @@
     ADDR8 = SP + 1; \
     `TEST_ADDRESS({ 8'h01, ADDR8 }) DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5; \
     `TEST(LAST_ADDR + 1, PLA ? (MEM_VALUE) : LAST_A, LAST_X, LAST_Y, ADDR8, (LAST_P & (FLAG_MASK)) | (FLAG)) \
+
+`define _TEST_JMP_ABS() \
+    LOW_ADDR = $random; HIGH_ADDR = $random; \
+    `SAVE_CURRENT_STATE \
+    `JUMP(LOW_ADDR, HIGH_ADDR) \
+    `TEST({ HIGH_ADDR, LOW_ADDR }, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+
 
 module OPCODE_tb();
     reg  RST = 1, CLK = 0;
@@ -1799,6 +1811,24 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_JMP_ABS();
+        begin
+            RESET();
+            $display("JMP abs [4C]");
+
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+            `_TEST_JMP_ABS;
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLD_SED();
@@ -1882,6 +1912,8 @@ module OPCODE_tb();
         TEST_PHP();
         TEST_PLA();
         TEST_PLP();
+
+        TEST_JMP_ABS();
 
 //        _TEST_LAS();
 //        _TEST_LAX();

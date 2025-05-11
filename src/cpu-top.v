@@ -39,17 +39,17 @@ module UM6507_TOP(
     BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);
 
     wire PRE_2CYCLES, STACK, IMPL, CLV, IR5_D, AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, IR5_C, ACR_C;
-    wire ADXY_T3, EOIC, RTS_T5, WREA, BR, ADXY2, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB;
-    wire SET_C, INC, NO_ABH, NO_ADL, STKOP, STACK_END, TXS, PGX, AND, OR, ADD_0, DLDB, XOR, STXY;
+    wire EOI, JMP, JRB, ADXY_T3, EOIC, RTS_T5, WREA, BR, ADXY2, PCH, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB;
+    wire SET_C, INC, NO_ABH, NO_ADL, STKOP, TXS, PGX, AND, OR, ADD_0, DLDB, XOR, STXY;
     UM6507_PLA pla(
         PRE_2CYCLES,
         STACK, IMPL, CLV, IR5_D,
         AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
-        P_DB, nWR, ADXY_T3, EOIC,
-        RTS_T5, WREA, BR, ADXY2, ZPG, LSR, AC_DB,
+        EOI, P_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
+        RTS_T5, WREA, BR, ADXY2, PCH, ZPG, LSR, AC_DB,
         PGX, AND, SB_AC, S_ADL, SHFT, AC_SB,
         ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, DLDB, XOR,
-        INC, NO_ABH, ADL_ADD, NO_ADL, STKOP, STACK_END,
+        INC, NO_ABH, ADL_ADD, NO_ADL, STKOP,
         SB_Y, S_SB, SB_X, TXS, X_SB,
         Y_SB, STXY,
         IR, DB_IN, T, TM, TW, TW_DELAY);
@@ -123,7 +123,7 @@ module UM6507_TOP(
     assign DL_DB = RW & (TW | !((IMPL & !STACK) | !(T[0] | ADXY2)) | DLDB);
     assign SB_DB = SHFT | STXY | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY)) | (BR & T[2]);
     assign nDB_ADD = NOT_DB | (BR & T[3] & !nBFW);
-    assign LAST_CYCLE = PRE_2CYCLES | STACK_END | (BR & T[3] & !T1S) | (!TA & !RMW) | TW;
+    assign LAST_CYCLE = PRE_2CYCLES | EOI | (BR & T[3] & !T1S) | (!TA & !RMW & !JMP) | TW;
     assign INC_PC = !RST & (T[1] | (T[2] & !IMPL) | ADXY_T3);
     assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW)) | (BR & T[3] & !nBFW);
     assign ADD_SB = T[1] | STKOP | TW_DELAY | PGX;    // JSR_T5
@@ -136,15 +136,15 @@ module UM6507_TOP(
     assign DAA = P_OUT[3] & ADC_SBC & !SBC;
     assign DSA = P_OUT[3] & SBC;
     assign DL_ADL = ZPG;
-    assign DL_ADH = WREA;
+    assign DL_ADH = WREA | JRB;
     assign ZERO_ADH = ZPG;
     assign ONE_ADH = S_ADL;
     assign ZERO_ADD = INC | ADD_0;
     assign ADD_ADL = NO_ADL; // [INCOMPLETE]
-    assign ADL_PCL = BR & T[3];
     assign SB_ADH = (BR & T[3]) | PGX;
     assign PCH_ADH = BR & T[3];
-    assign ADH_PCH = BR & T[0]; // (39 pch!)
+    assign ADL_PCL = T[0] | (BR & T[3]); // INCOMPLETE
+    assign ADH_PCH = T[0] | PCH; // INCOMPLETE
 
     assign PCL_DB = 0, PCH_DB = 0;
 
@@ -235,13 +235,14 @@ module UM6507_PROGRAM_COUNTER(
 );
 
     reg [15:0] PC = 0;
+    wire [15:0] INC_PC = PC + 1;
 
-    assign PCL = PC[7:0];
-    assign PCH = PC[15:8];
+    assign PCL = INC ? INC_PC[7:0] : PC[7:0];
+    assign PCH = INC ? INC_PC[15:8] : PC[15:8];
 
-    always @ (posedge CLK) begin
+    always @ (negedge CLK) begin
         if (INC)
-            PC <= PC + 1;
+            PC <= INC_PC;
         if (ADL_PCL)
             PC[7:0] <= ADL;
         if (ADH_PCH)
