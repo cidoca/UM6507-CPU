@@ -335,6 +335,21 @@
     `JUMP(LOW_ADDR, HIGH_ADDR) \
     `TEST({ HIGH_ADDR, LOW_ADDR }, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
+`define _TEST_JMP_IND() \
+    LOW_ADDR = $random; HIGH_ADDR = $random; \
+    `SAVE_CURRENT_STATE \
+    DB = 8'h6C; CLK = 1; #5; CLK = 0; #5; /* JMP ind */ \
+    DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ HIGH_ADDR, LOW_ADDR }) \
+    ADDR8 = $random; \
+    DB = ADDR8; CLK = 1; #5; CLK = 0; #5; \
+    LOW_ADDR = LOW_ADDR + 1; \
+    `TEST_ADDRESS({ HIGH_ADDR, LOW_ADDR }) \
+    HIGH_ADDR = $random; \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    `TEST({ HIGH_ADDR, ADDR8 }, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+
 `define PRE_BRANCH(OPCODE, LOW_JMP_ADDR, HIGH_JMP_ADDR, BR_OFFSET) \
     `JUMP(LOW_JMP_ADDR, HIGH_JMP_ADDR) \
     `SAVE_CURRENT_STATE \
@@ -1866,6 +1881,24 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_JMP_IND();
+        begin
+            RESET();
+            $display("JMP ind [6C]");
+
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+            `_TEST_JMP_IND;
+        end
+    endtask
+
     task TEST_BPL_BMI();
         begin
             RESET();
@@ -2075,6 +2108,7 @@ module OPCODE_tb();
         TEST_PLP();
 
         TEST_JMP_ABS();
+        TEST_JMP_IND();
 
         TEST_BPL_BMI();
         TEST_BVC_BVS();

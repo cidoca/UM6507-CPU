@@ -172,7 +172,7 @@ module UM6507_PLA(
     wire INC_TM     = !(         !IR[1] |                            !IR[5] | !IR[6] | !IR[7] | !TW);   // TM
     wire PLP_PLA    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |           IR[7]);
     assign ADD_0 = INDX_T4 | RTS_I_T | AD_T2 | JSR_T2 | JMP_T;
-    assign DLDB = INDY_T3 | INDX_T4 | RTS_I_T | JSR_T2 | (BR & !T[2]);   // [INCOMPLETE]
+    assign DLDB = JMP_T4 | INDY_T3 | INDX_T4 | RTS_I_T | JSR_T2 | (BR & !T[2]);   // INC - [INCOMPLETE]
 
     wire EOR_T0     = !(!IR[0] |                                      IR[5] | !IR[6] |  IR[7] | T[0]);
     assign XOR = EOR_T0;
@@ -187,7 +187,7 @@ module UM6507_PLA(
     wire BRK_JSR_T4 = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |           IR[6] |  IR[7] | T[4]);
     wire BRJP_T2    = !( IR[0] |  IR[1] |  IR[2] |           IR[4] |                    IR[7] | T[2]);
     wire ZP_T2      = !(                            IR[3] |                                     T[2]);
-    assign ADL_ADD = INDX_T3 | RTI_T4 | BRK_JSR_T4 | BRJP_T2 | (ZP_T2 & T[0]);    // [INCOMPLETE]
+    assign ADL_ADD = INDX_T3 | RTI_T4 | BRK_JSR_T4 | JMP_T3 | BRJP_T2 | (ZP_T2 & T[0]);    // CHECK THIS
     assign NO_ADL = INDX_T5 | (JMP_T & !T[0]) | !T[3] | !T[4];    // RTI_T0 | RTS_T5
 
     wire RTI_T5     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] | !IR[6] |  IR[7] | T[5]);
@@ -195,7 +195,7 @@ module UM6507_PLA(
     wire PHP_PHA_T0 = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |           IR[7] | T[0]);
     wire JSR_T0     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] | !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign STKOP = RTI_T5 | PLP_PLA_T3 | RTS_T4 | PHP_PHA_T0 | JSR_T0; // BRK_T5
-    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3;
+    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4; // WORKAROUND
 
     // 23 - 9
     wire LDY_T0     = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);

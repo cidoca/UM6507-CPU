@@ -214,7 +214,7 @@ def pla(i):
     a(RTI_T4, "RTI_T4")
     BRK_JSR_T4 = not ( I0 or  I1 or  I2 or  I3 or  I4 or         I6 or  I7)
     a(BRK_JSR_T4, "BRK_JSR_T4")
-    BRK_RTJ_T3 = not ( I0 or  I1 or  I2 or         I4 or nI5 or         I7)
+    BRK_RTJ_T3 = not ( I0 or  I1 or                I4 or nI5 or         I7)
     a(BRK_RTJ_T3, "BRK_RTJ_T3")
     PHP_PHA    = not ( I0 or  I1 or  I2 or nI3 or  I4 or  I5 or         I7)
     a(PHP_PHA, "PHP_PHA")
