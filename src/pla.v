@@ -5,10 +5,10 @@
 module UM6507_PLA(
     output wire PRE_2CYCLES,
     output wire STACK, IMPL, CLV, IR5_D,
-    output wire AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
+    output wire AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, ACR_C, RMW,
     output wire EOI, PS_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
     output wire RTS_T5, WREA, BR, ADXY2, PCH, ZPG, LSR, AC_DB,
-    output wire PGX, AND, SB_AC, S_ADL, SHFT, AC_SB,
+    output wire PGX, PGCR, AND, SB_AC, S_ADL, SHFT, AC_SB,
     output wire ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, DLDB, XOR,
     output wire INC, NO_ABH, ADL_ADD, NO_ADL, STKOP,
     output wire SB_Y, S_SB, SB_X, TXS, X_SB,
@@ -57,7 +57,7 @@ module UM6507_PLA(
     assign BIT_T1   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[1]);
 
     wire ZPDXY_T3   = !(                  !IR[2] |  IR[3] | !IR[4] |                            T[3]);
-    assign TA = !(ADXY_T4 | IND_T5 | ZPD_T2 | AD_T3 | ZPDXY_T3);
+    assign nTA = !(ADXY_T4 | IND_T5 | ZPD_T2 | AD_T3 | ZPDXY_T3);
 
     assign IR5_C    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |           IR[6] |  IR[7] | T[0]);
 
@@ -81,7 +81,7 @@ module UM6507_PLA(
     wire PHP_T2     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |  IR[6] |  IR[7] | T[0]);  // T[2]
     assign PS_DB = PHP_T2; // BRK_T4
 
-    wire STAXY_TA   = !(                                              IR[5] |  IR[6] | !IR[7] | TA);
+    wire STAXY_TA   = !(                                              IR[5] |  IR[6] | !IR[7] | nTA);
     assign nWR = !(STAXY_TA | TW | PHP_PHA_T2); // TM | BRK_T4
 
     wire JMP_T      = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] |  IR[7]);
@@ -91,11 +91,13 @@ module UM6507_PLA(
     wire BRK_RTI_T  = !( IR[0] |  IR[1] |           IR[3] |  IR[4] |  IR[5] |           IR[7]);
     assign JRB = (JMP_T | JSR_T | BRK_RTI_T) & !T[0];
 
-    wire INDY_T4    = !(                   IR[2] |  IR[3] |                                     T[4]);
+    wire ADXY_T3_2  = !(                           !IR[3] | !IR[4] |                            T[3]);
+    wire INDY_T4    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[4]);
     assign ADXY_T3  = !(                           !IR[3] |                                     T[3] | STACK);
 
     wire INDX_T5    = !(!IR[0] |           IR[2] |  IR[3] |  IR[4] |                            T[5]);
-//    assign EOIC = ADXY_T3 | INDY_T4;
+    wire STAXY      = !(                                              IR[5] |  IR[6] | !IR[7]);
+    assign EOIC = (ADXY_T3_2 | INDY_T4) & !RMW & !STAXY;
 
     // 93 - 77
     assign RTS_T5   = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] | !IR[5] | !IR[6] |  IR[7] | T[5]);
@@ -122,6 +124,7 @@ module UM6507_PLA(
     // 76 - 58
     wire INDY_T5    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[5]);
     assign PGX = (BR & !T[0]) | INDY_T5 | ADXY_T4;
+    assign PGCR = INDY_T5 | ADXY_T4;
 
     wire AND_T0     = !(!IR[0] |                                     !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign AND = AND_T0 | BIT_T0;
@@ -172,7 +175,7 @@ module UM6507_PLA(
     wire INC_TM     = !(         !IR[1] |                            !IR[5] | !IR[6] | !IR[7] | !TW);   // TM
     wire PLP_PLA    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |           IR[7]);
     assign ADD_0 = INDX_T4 | RTS_I_T | AD_T2 | JSR_T2 | JMP_T;
-    assign DLDB = JMP_T4 | INDY_T3 | INDX_T4 | RTS_I_T | JSR_T2 | (BR & !T[2]);   // INC - [INCOMPLETE]
+    assign DLDB = JMP_T4 | INDY_T3 | INDX_T4 | RTS_I_T | JSR_T2 | (BR & !T[2]) | INC;
 
     wire EOR_T0     = !(!IR[0] |                                      IR[5] | !IR[6] |  IR[7] | T[0]);
     assign XOR = EOR_T0;
@@ -180,9 +183,8 @@ module UM6507_PLA(
     // 31 - 24
     wire ADXY_T3_2  = !(                           !IR[3] | !IR[4] |                            T[3]);
     wire INDY_T2    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[2]);
-    wire INDY_T4_2  = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[4]);
     wire INDX_T3    = !(!IR[0] |           IR[2] |  IR[3] |  IR[4] |                            T[3]);
-    assign INC = INC_TM | PLP_PLA | ADXY_T3_2 | INDY_T2 | INDY_T4_2 | INDX_T3;
+    assign INC = INC_TM | PLP_PLA | ADXY_T3_2 | INDY_T2 | INDY_T4 | INDX_T3;
 
     wire BRK_JSR_T4 = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |           IR[6] |  IR[7] | T[4]);
     wire BRJP_T2    = !( IR[0] |  IR[1] |  IR[2] |           IR[4] |                    IR[7] | T[2]);
@@ -195,7 +197,7 @@ module UM6507_PLA(
     wire PHP_PHA_T0 = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |           IR[7] | T[0]);
     wire JSR_T0     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] | !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign STKOP = RTI_T5 | PLP_PLA_T3 | RTS_T4 | PHP_PHA_T0 | JSR_T0; // BRK_T5
-    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4; // WORKAROUND
+    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4 | INDY_T3; // WORKAROUND
 
     // 23 - 9
     wire LDY_T0     = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);

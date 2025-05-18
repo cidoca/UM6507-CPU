@@ -16,11 +16,11 @@ module UM6507_TOP(
     , output wire [5:0] T_DBG
     , output wire INC_PC_DBG, SB_DB_DBG
     , output wire ADL_ADD_DBG, ADD_ADL_DBG
-    , output wire BTKN_DBG, nBFW_DBG
+//    , output wire BTKN_DBG, nBFW_DBG
 //    , output wire S_SB_DBG, SB_S_DBG, S_ADL_DBG
 //    , output wire SB_Y_DBG, SB_X_DBG, Y_SB_DBG, X_SB_DBG
 //    , output wire TA_DBG, TM_DBG, TW_DBG, RMW_DBG
-    , output wire C_IN_DBG, C_OUT_DBG //, HC_OUT_DBG, DAA_DBG, DSA_DBG
+    , output wire C_IN_DBG, C_OUT_DBG, PXC_DBG //, HC_OUT_DBG, DAA_DBG, DSA_DBG
 //    , output wire ZERO_ADD_DBG
 );
 
@@ -29,8 +29,8 @@ module UM6507_TOP(
     assign DB_OUT = DB_BUS;
 
     wire [5:0] T;
-    wire TM, TW, TW_DELAY, TA, RMW, nWR, LAST_CYCLE;
-    UM6507_STATES t(T, TM, TW, TW_DELAY, RW, TA, RMW, nWR, T1S, LAST_CYCLE, CLK, RST);
+    wire TM, TW, TW_DELAY, nTA, RMW, nWR, LAST_CYCLE;
+    UM6507_STATES t(T, TM, TW, TW_DELAY, RW, nTA, RMW, nWR, T1S, LAST_CYCLE, CLK, RST);
 
     wire [7:0] IR;
     UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);
@@ -40,14 +40,14 @@ module UM6507_TOP(
 
     wire PRE_2CYCLES, STACK, IMPL, CLV, IR5_D, AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, IR5_C, ACR_C;
     wire EOI, JMP, JRB, ADXY_T3, EOIC, RTS_T5, WREA, BR, ADXY2, PCH, ZPG, LSR, SHFT, ADC_SBC, SBC, ASRL, NOT_DB;
-    wire SET_C, INC, NO_ABH, NO_ADL, STKOP, TXS, PGX, AND, OR, ADD_0, DLDB, XOR, STXY;
+    wire SET_C, INC, NO_ABH, NO_ADL, STKOP, TXS, PGX, PGCR, AND, OR, ADD_0, DLDB, XOR, STXY;
     UM6507_PLA pla(
         PRE_2CYCLES,
         STACK, IMPL, CLV, IR5_D,
-        AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
+        AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, ACR_C, RMW,
         EOI, P_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
         RTS_T5, WREA, BR, ADXY2, PCH, ZPG, LSR, AC_DB,
-        PGX, AND, SB_AC, S_ADL, SHFT, AC_SB,
+        PGX, PGCR, AND, SB_AC, S_ADL, SHFT, AC_SB,
         ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, ADD_0, DLDB, XOR,
         INC, NO_ABH, ADL_ADD, NO_ADL, STKOP,
         SB_Y, S_SB, SB_X, TXS, X_SB,
@@ -56,15 +56,15 @@ module UM6507_TOP(
 
     wire [7:0] PCL_OUT, PCH_OUT;
     wire ADL_PCL, ADH_PCH, INC_PC;
-    UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, CLK);
+    UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, CLK, RST);
 
     wire ADH_ABH, ADL_ABL, PCH_ADH;
     UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, ADH_ABH, CLK);
     UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, ADL_ABL, CLK);
 
     wire [7:0] ALU_OUT;
-    wire DAA, DSA, V_OUT, HC_OUT, C_OUT, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN;
-    UM6507_ALU alu(ALU_OUT, V_OUT, HC_OUT, C_OUT, DB_BUS, ADL_BUS, SB_BUS, nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR,
+    wire DAA, DSA, V_OUT, HC_OUT, C_OUT, PXC, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN;
+    UM6507_ALU alu(ALU_OUT, V_OUT, HC_OUT, C_OUT, PXC, DB_BUS, ADL_BUS, SB_BUS, nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR,
         LSR, C_IN, DAA, CLK);
 
     wire [7:0] DAA_OUT;
@@ -118,12 +118,12 @@ module UM6507_TOP(
     // ADD_ADL = (32 pgx) & (27 noadl!) [COMPLETE]
 
 
-    assign ADL_ABL = !(TM | TW);    // (31 pgcr!)
-    assign ADH_ABH = !(TM | TW | NO_ABH);
+    assign ADL_ABL = !(TM | TW | PGCR);
+    assign ADH_ABH = !(TM | TW | NO_ABH | (!PXC & PGX & !BR));
     assign DL_DB = RW & (TW | !((IMPL & !STACK) | !(T[0] | ADXY2)) | DLDB);
     assign SB_DB = SHFT | STXY | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY)) | (BR & T[2]);
     assign nDB_ADD = NOT_DB | (BR & T[3] & !nBFW);
-    assign LAST_CYCLE = PRE_2CYCLES | EOI | (BR & T[3] & !T1S) | (!TA & !RMW & !JMP) | TW;
+    assign LAST_CYCLE = PRE_2CYCLES | EOI | (EOIC & !C_OUT) | (BR & T[3] & !T1S) | (!nTA & !RMW & !JMP) | TW;
     assign INC_PC = !RST & (T[1] | (T[2] & !IMPL) | ADXY_T3);
     assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW)) | (BR & T[3] & !nBFW);
     assign ADD_SB = T[1] | STKOP | TW_DELAY | PGX;    // JSR_T5
@@ -157,11 +157,11 @@ module UM6507_TOP(
     assign T_DBG = T;
     assign INC_PC_DBG = INC_PC, SB_DB_DBG = SB_DB;
     assign ADL_ADD_DBG = ADL_ADD, ADD_ADL_DBG = ADD_ADL;
-    assign BTKN_DBG = BTKN, nBFW_DBG = nBFW;
+//    assign BTKN_DBG = BTKN, nBFW_DBG = nBFW;
 //    assign S_SB_DBG = S_SB, SB_S_DBG = SB_S, S_ADL_DBG = S_ADL;
 //    assign SB_Y_DBG = SB_Y, SB_X_DBG = SB_X, Y_SB_DBG = Y_SB, X_SB_DBG = X_SB;
 //    assign TA_DBG = TA, TM_DBG = TM, TW_DBG = TW, RMW_DBG = RMW;
-    assign C_IN_DBG = C_IN, C_OUT_DBG = C_OUT; //, HC_OUT_DBG = HC_OUT, DAA_DBG = DAA, DSA_DBG = DSA;
+    assign C_IN_DBG = C_IN, C_OUT_DBG = C_OUT, PXC_DBG = PXC; //, HC_OUT_DBG = HC_OUT, DAA_DBG = DAA, DSA_DBG = DSA;
 //    assign ZERO_ADD_DBG = ZERO_ADD;
 
 endmodule
@@ -199,7 +199,7 @@ endmodule
 module UM6507_STATES(
     output reg  [5:0] T = 0,
     output reg  TM = 0, TW = 0, TW_DELAY = 0, RW = 1,
-    input  wire TA, RMW, nWR, T1S, LAST_CYCLE, CLK, RST
+    input  wire nTA, RMW, nWR, T1S, LAST_CYCLE, CLK, RST
 );
 
     always @ (negedge CLK)
@@ -220,7 +220,7 @@ module UM6507_STATES(
             TW_DELAY <= 0;
         end else begin
             RW <= nWR;
-            TM <= RMW & !TA;
+            TM <= RMW & !nTA;
             TW <= TM;
             TW_DELAY <= TW;
         end
@@ -231,7 +231,7 @@ endmodule
 module UM6507_PROGRAM_COUNTER(
     output wire [7:0] PCL, PCH,
     input  wire [7:0] ADL, ADH,
-    input  wire ADL_PCL, ADH_PCH, INC, CLK
+    input  wire ADL_PCL, ADH_PCH, INC, CLK, RST
 );
 
     reg [15:0] PC = 0;
@@ -243,9 +243,9 @@ module UM6507_PROGRAM_COUNTER(
     always @ (negedge CLK) begin
         if (INC)
             PC <= INC_PC;
-        if (ADL_PCL)
+        if (ADL_PCL | RST)
             PC[7:0] <= ADL;
-        if (ADH_PCH)
+        if (ADH_PCH | RST)
             PC[15:8] <= ADH;
     end
 
@@ -254,7 +254,7 @@ endmodule
 
 module UM6507_ALU(
     output reg  [7:0] OUT = 0,
-    output reg  V_OUT = 0, HC_OUT = 0, C_OUT = 0,
+    output reg  V_OUT = 0, HC_OUT = 0, C_OUT = 0, PXC = 0,
     input  wire [7:0] DB_BUS, ADL_BUS, SB_BUS,
     input  wire nDB_ADD, ADL_ADD, ZERO_ADD,
     input  wire AND, OR, XOR, LSR, C_IN, DAA, CLK
@@ -268,14 +268,16 @@ module UM6507_ALU(
     wire [4:0] HIGH_SUM = A_IN[7:4] + B_IN[7:4] + HC;
 
     always @ (negedge CLK) begin
-        HC_OUT <= DAA ? LOW_SUM >= 10 : LOW_SUM[4];
-        C_OUT <= LSR ? A_IN[0] : DAA ? (HIGH_SUM >= 10) : HIGH_SUM[4];
-        V_OUT <= (A_IN[7] ~^ B_IN[7]) & (A_IN[7] ^ HIGH_SUM[3]);
         OUT <= AND ? A_IN & B_IN :
                OR  ? A_IN | B_IN :
                XOR ? A_IN ^ B_IN :
                LSR ? { C_IN, A_IN[7:1] } :
                { HIGH_SUM[3:0], LOW_SUM[3:0] };
+
+        V_OUT <= (A_IN[7] ~^ B_IN[7]) & (A_IN[7] ^ HIGH_SUM[3]);
+        HC_OUT <= DAA ? LOW_SUM >= 10 : LOW_SUM[4];
+        C_OUT <= LSR ? A_IN[0] : DAA ? (HIGH_SUM >= 10) : HIGH_SUM[4];
+        PXC <= C_OUT;
     end
 
 endmodule

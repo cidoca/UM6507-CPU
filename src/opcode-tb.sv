@@ -394,15 +394,72 @@
     LAST_ADDR = { HIGH_BR_ADDR, LOW_BR_ADDR }; LAST_ADDR = LAST_ADDR + 1; \
     `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
+`define PRE_TEST_ALU_INDY(OPCODE, ACC, MEM_VALUE, CARRY) \
+    ADDR8 = $random; HIGH_ADDR = $random; \
+    `SET_FLAG_C(CARRY) /* SEC/CLC */ \
+    `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
+    `LOAD_IMM(8'hA0, REG_XY) /* LDY # */ \
+    DB = (OPCODE); CLK = 1; #5; CLK = 0; #5; /* OPCODE */ \
+    `SAVE_CURRENT_STATE \
+    DB = ADDR8; CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 8'h00, ADDR8 }) \
+    DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 + 1; \
+    `TEST_ADDRESS({ 8'h00, ADDR8 }) \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = LOW_ADDR + REG_XY; \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
+    DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5;
+
+`define _TEST_ALU_INDY5(OPCODE, ACC, MEM_VALUE, CARRY, RESULT, FLAG_MASK, FLAG) \
+    do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR > 255); \
+    `PRE_TEST_ALU_INDY(OPCODE, ACC, MEM_VALUE, CARRY) \
+    `NOP_TEST(LAST_ADDR + 2, RESULT, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
+
+`define _TEST_ALU_INDY6(OPCODE, ACC, MEM_VALUE, CARRY, RESULT, FLAG_MASK, FLAG) \
+    do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR <= 255); \
+    `PRE_TEST_ALU_INDY(OPCODE, ACC, MEM_VALUE, CARRY) \
+    HIGH_ADDR = HIGH_ADDR + 1; \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `NOP_TEST(LAST_ADDR + 2, RESULT, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
+
+`define _TEST_STORE_INDY() \
+    VALUE = $random; \
+    do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR > 255); \
+    `PRE_TEST_ALU_INDY(8'h91, VALUE, 8'h00, 0) \
+    `TEST_STORE({ HIGH_ADDR, ADDR8 }, VALUE) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P) \
+    do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR <= 255); \
+    `PRE_TEST_ALU_INDY(8'h91, VALUE, 8'h00, 0) \
+    HIGH_ADDR = HIGH_ADDR + 1; \
+    `TEST_STORE({ HIGH_ADDR, ADDR8 }, VALUE) \
+    CLK = 1; #5; CLK = 0; #5; \
+    `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
+
+`define _TEST_LOAD_INDY5(MEM_VALUE, FLAG) \
+    `_TEST_ALU_INDY5(8'hB1, 8'h00, MEM_VALUE, 0, MEM_VALUE, 8'h7D, FLAG)
+
+`define _TEST_LOAD_INDY6(MEM_VALUE, FLAG) \
+    `_TEST_ALU_INDY6(8'hB1, 8'h00, MEM_VALUE, 0, MEM_VALUE, 8'h7D, FLAG)
+
+`define _TEST_CMP_INDY5(ACC, MEM_VALUE, FLAG) \
+    `_TEST_ALU_INDY5(8'hD1, ACC, MEM_VALUE, 0, LAST_A, 8'h7C, FLAG)
+
+`define _TEST_CMP_INDY6(ACC, MEM_VALUE, FLAG) \
+    `_TEST_ALU_INDY6(8'hD1, ACC, MEM_VALUE, 0, LAST_A, 8'h7C, FLAG)
+
 
 module OPCODE_tb();
     reg  RST = 1, CLK = 0;
     wire RW;
+    reg  [7:0] DB = 0;
     wire [15:0] ADDRESS, PC;
     reg  [15:0] LAST_ADDR = 0;
+    reg  [7:0] LAST_A = 0, LAST_X = 0, LAST_Y = 0, LAST_S = 0, LAST_P = 0, LOW_ADDR_TMP = 0;
+    wire [7:0] A_OUT, X_OUT, Y_OUT, S_OUT, P_OUT, DB_OUT;
     reg  [7:0] ADDR8 = 0, REG_XY = 0, LOW_ADDR = 0, HIGH_ADDR = 0, VALUE = 0;
-    reg  [7:0] DB = 0, LAST_A = 0, LAST_X = 0, LAST_Y = 0, LAST_S = 0, LAST_P = 0, LOW_ADDR_TMP = 0;
-    wire [7:0] DB_OUT, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
 
     UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST, PC, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT);
 
@@ -2022,6 +2079,211 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_ORA_INDY();
+        begin
+            RESET();
+            $display("ORA ind,Y [11]");
+
+            `_TEST_ALU_INDY5(8'h11, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
+            `_TEST_ALU_INDY5(8'h11, 8'h55, 8'hAA, 0, 8'hFF, 8'h7D, 8'h80);  // 55 | AA = FF (Nz)
+            `_TEST_ALU_INDY5(8'h11, 8'hC3, 8'h55, 0, 8'hD7, 8'h7D, 8'h80);  // C3 | 55 = D7 (Nz)
+            `_TEST_ALU_INDY5(8'h11, 8'h55, 8'h00, 0, 8'h55, 8'h7D, 8'h00);  // 55 | 00 = 55 (nz)
+            `_TEST_ALU_INDY5(8'h11, 8'h05, 8'hA0, 0, 8'hA5, 8'h7D, 8'h80);  // 05 | A0 = A5 (Nz)
+            `_TEST_ALU_INDY5(8'h11, 8'h00, 8'h00, 0, 8'h00, 8'h7D, 8'h02);  // 00 | 00 = 00 (nZ)
+
+            `_TEST_ALU_INDY6(8'h11, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
+            `_TEST_ALU_INDY6(8'h11, 8'h55, 8'hAA, 0, 8'hFF, 8'h7D, 8'h80);  // 55 | AA = FF (Nz)
+            `_TEST_ALU_INDY6(8'h11, 8'hC3, 8'h55, 0, 8'hD7, 8'h7D, 8'h80);  // C3 | 55 = D7 (Nz)
+            `_TEST_ALU_INDY6(8'h11, 8'h55, 8'h00, 0, 8'h55, 8'h7D, 8'h00);  // 55 | 00 = 55 (nz)
+            `_TEST_ALU_INDY6(8'h11, 8'h05, 8'hA0, 0, 8'hA5, 8'h7D, 8'h80);  // 05 | A0 = A5 (Nz)
+            `_TEST_ALU_INDY6(8'h11, 8'h00, 8'h00, 0, 8'h00, 8'h7D, 8'h02);  // 00 | 00 = 00 (nZ)
+        end
+    endtask
+
+    task TEST_AND_INDY();
+        begin
+            RESET();
+            $display("AND ind,Y [31]");
+
+            `_TEST_ALU_INDY5(8'h31, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
+            `_TEST_ALU_INDY5(8'h31, 8'h55, 8'hAA, 0, 8'h00, 8'h7D, 8'h02);  // 55 & AA = 00 (nZ)
+            `_TEST_ALU_INDY5(8'h31, 8'hFF, 8'hF0, 0, 8'hF0, 8'h7D, 8'h80);  // FF & F0 = F0 (Nz)
+            `_TEST_ALU_INDY5(8'h31, 8'h0F, 8'hFF, 0, 8'h0F, 8'h7D, 8'h00);  // 0F & FF = 0F (nz)
+            `_TEST_ALU_INDY5(8'h31, 8'h00, 8'h00, 0, 8'h00, 8'h7D, 8'h02);  // 00 & 00 = 00 (nZ)
+
+            `_TEST_ALU_INDY6(8'h31, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
+            `_TEST_ALU_INDY6(8'h31, 8'h55, 8'hAA, 0, 8'h00, 8'h7D, 8'h02);  // 55 & AA = 00 (nZ)
+            `_TEST_ALU_INDY6(8'h31, 8'hFF, 8'hF0, 0, 8'hF0, 8'h7D, 8'h80);  // FF & F0 = F0 (Nz)
+            `_TEST_ALU_INDY6(8'h31, 8'h0F, 8'hFF, 0, 8'h0F, 8'h7D, 8'h00);  // 0F & FF = 0F (nz)
+            `_TEST_ALU_INDY6(8'h31, 8'h00, 8'h00, 0, 8'h00, 8'h7D, 8'h02);  // 00 & 00 = 00 (nZ)
+        end
+    endtask
+
+    task TEST_EOR_INDY();
+        begin
+            RESET();
+            $display("EOR ind,Y [51]");
+
+            `_TEST_ALU_INDY5(8'h51, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
+            `_TEST_ALU_INDY5(8'h51, 8'h55, 8'hAA, 0, 8'hFF, 8'h7D, 8'h80);  // 55 ^ AA = FF (Nz)
+            `_TEST_ALU_INDY5(8'h51, 8'hFF, 8'hF0, 0, 8'h0F, 8'h7D, 8'h00);  // FF ^ F0 = 0F (nz)
+            `_TEST_ALU_INDY5(8'h51, 8'h0F, 8'hFF, 0, 8'hF0, 8'h7D, 8'h80);  // 0F ^ FF = F0 (Nz)
+            `_TEST_ALU_INDY5(8'h51, 8'h00, 8'h00, 0, 8'h00, 8'h7D, 8'h02);  // 00 ^ 00 = 00 (nZ)
+
+            `_TEST_ALU_INDY6(8'h51, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
+            `_TEST_ALU_INDY6(8'h51, 8'h55, 8'hAA, 0, 8'hFF, 8'h7D, 8'h80);  // 55 ^ AA = FF (Nz)
+            `_TEST_ALU_INDY6(8'h51, 8'hFF, 8'hF0, 0, 8'h0F, 8'h7D, 8'h00);  // FF ^ F0 = 0F (nz)
+            `_TEST_ALU_INDY6(8'h51, 8'h0F, 8'hFF, 0, 8'hF0, 8'h7D, 8'h80);  // 0F ^ FF = F0 (Nz)
+            `_TEST_ALU_INDY6(8'h51, 8'h00, 8'h00, 0, 8'h00, 8'h7D, 8'h02);  // 00 ^ 00 = 00 (nZ)
+        end
+    endtask
+
+    task TEST_ADC_INDY();
+        begin
+            RESET();
+            $display("ADC ind,Y [71] (decimal)");
+
+            `SET_FLAG_D(1)
+            `_TEST_ALU_INDY5(8'h71, 8'h22, 8'h33, 0, 8'h55, 8'h3C, 8'h00);  // 0 + 22 + 33 = 55 (nvzc)
+            `_TEST_ALU_INDY5(8'h71, 8'h34, 8'h41, 1, 8'h76, 8'h3C, 8'h00);  // 1 + 34 + 41 = 76 (nvzc)
+            `_TEST_ALU_INDY5(8'h71, 8'h08, 8'h04, 0, 8'h12, 8'h3C, 8'h00);  // 0 + 08 + 04 = 12 (nvzc)
+            `_TEST_ALU_INDY5(8'h71, 8'h64, 8'h22, 0, 8'h86, 8'h3C, 8'hC0);  // 0 + 64 + 22 = 86 (NVzc)
+            `_TEST_ALU_INDY5(8'h71, 8'h64, 8'h60, 0, 8'h24, 8'h3C, 8'hC1);  // 0 + 64 + 60 = 24 (NVzC)
+            `_TEST_ALU_INDY5(8'h71, 8'hF2, 8'hC5, 0, 8'h17, 8'h3C, 8'h81);  // 0 + F2 + C5 = 17 (NvzC)
+            `_TEST_ALU_INDY5(8'h71, 8'h80, 8'h80, 0, 8'h60, 8'h3C, 8'h43);  // 0 + 80 + 80 = 60 (nVZC)
+            `_TEST_ALU_INDY5(8'h71, 8'h80, 8'h7F, 1, 8'h66, 8'h3C, 8'h03);  // 1 + 80 + 7F = 66 (nvZC)
+            `_TEST_ALU_INDY5(8'h71, 8'hFF, 8'h88, 0, 8'hED, 8'h3C, 8'h81);  // 0 + FF + 88 = ED (NvzC)
+
+            `_TEST_ALU_INDY6(8'h71, 8'h22, 8'h33, 0, 8'h55, 8'h3C, 8'h00);  // 0 + 22 + 33 = 55 (nvzc)
+            `_TEST_ALU_INDY6(8'h71, 8'h34, 8'h41, 1, 8'h76, 8'h3C, 8'h00);  // 1 + 34 + 41 = 76 (nvzc)
+            `_TEST_ALU_INDY6(8'h71, 8'h08, 8'h04, 0, 8'h12, 8'h3C, 8'h00);  // 0 + 08 + 04 = 12 (nvzc)
+            `_TEST_ALU_INDY6(8'h71, 8'h64, 8'h22, 0, 8'h86, 8'h3C, 8'hC0);  // 0 + 64 + 22 = 86 (NVzc)
+            `_TEST_ALU_INDY6(8'h71, 8'h64, 8'h60, 0, 8'h24, 8'h3C, 8'hC1);  // 0 + 64 + 60 = 24 (NVzC)
+            `_TEST_ALU_INDY6(8'h71, 8'hF2, 8'hC5, 0, 8'h17, 8'h3C, 8'h81);  // 0 + F2 + C5 = 17 (NvzC)
+            `_TEST_ALU_INDY6(8'h71, 8'h80, 8'h80, 0, 8'h60, 8'h3C, 8'h43);  // 0 + 80 + 80 = 60 (nVZC)
+            `_TEST_ALU_INDY6(8'h71, 8'h80, 8'h7F, 1, 8'h66, 8'h3C, 8'h03);  // 1 + 80 + 7F = 66 (nvZC)
+            `_TEST_ALU_INDY6(8'h71, 8'hFF, 8'h88, 0, 8'hED, 8'h3C, 8'h81);  // 0 + FF + 88 = ED (NvzC)
+
+            $display("ADC ind,Y [71]");
+
+            `SET_FLAG_D(0)
+            `_TEST_ALU_INDY5(8'h71, 8'h2D, 8'h45, 0, 8'h72, 8'h3C, 8'h00);  // 0 + 2D + 45 = 72 (nvzc)
+            `_TEST_ALU_INDY5(8'h71, 8'h5A, 8'h64, 1, 8'hBF, 8'h3C, 8'hC0);  // 1 + 5A + 64 = BF (NVzc)
+            `_TEST_ALU_INDY5(8'h71, 8'hCD, 8'h24, 0, 8'hF1, 8'h3C, 8'h80);  // 0 + CD + 24 = F1 (Nvzc)
+            `_TEST_ALU_INDY5(8'h71, 8'hB4, 8'h57, 1, 8'h0C, 8'h3C, 8'h01);  // 1 + B4 + 57 = 0C (nvzC)
+            `_TEST_ALU_INDY5(8'h71, 8'h00, 8'h00, 0, 8'h00, 8'h3C, 8'h02);  // 0 + 00 + 00 = 00 (nvZc)
+            `_TEST_ALU_INDY5(8'h71, 8'hBA, 8'hA0, 0, 8'h5A, 8'h3C, 8'h41);  // 0 + BA + A0 = 5A (nVzC)
+            `_TEST_ALU_INDY5(8'h71, 8'hFF, 8'h00, 1, 8'h00, 8'h3C, 8'h03);  // 1 + FF + 00 = 00 (nvZC)
+            `_TEST_ALU_INDY5(8'h71, 8'hFF, 8'hFF, 0, 8'hFE, 8'h3C, 8'h81);  // 0 + FF + FF = FE (NvzC)
+
+            `_TEST_ALU_INDY6(8'h71, 8'h2D, 8'h45, 0, 8'h72, 8'h3C, 8'h00);  // 0 + 2D + 45 = 72 (nvzc)
+            `_TEST_ALU_INDY6(8'h71, 8'h5A, 8'h64, 1, 8'hBF, 8'h3C, 8'hC0);  // 1 + 5A + 64 = BF (NVzc)
+            `_TEST_ALU_INDY6(8'h71, 8'hCD, 8'h24, 0, 8'hF1, 8'h3C, 8'h80);  // 0 + CD + 24 = F1 (Nvzc)
+            `_TEST_ALU_INDY6(8'h71, 8'hB4, 8'h57, 1, 8'h0C, 8'h3C, 8'h01);  // 1 + B4 + 57 = 0C (nvzC)
+            `_TEST_ALU_INDY6(8'h71, 8'h00, 8'h00, 0, 8'h00, 8'h3C, 8'h02);  // 0 + 00 + 00 = 00 (nvZc)
+            `_TEST_ALU_INDY6(8'h71, 8'hBA, 8'hA0, 0, 8'h5A, 8'h3C, 8'h41);  // 0 + BA + A0 = 5A (nVzC)
+            `_TEST_ALU_INDY6(8'h71, 8'hFF, 8'h00, 1, 8'h00, 8'h3C, 8'h03);  // 1 + FF + 00 = 00 (nvZC)
+            `_TEST_ALU_INDY6(8'h71, 8'hFF, 8'hFF, 0, 8'hFE, 8'h3C, 8'h81);  // 0 + FF + FF = FE (NvzC)
+        end
+    endtask
+
+    task TEST_STA_INDY();
+        begin
+            RESET();
+            $display("STA ind,Y [91]");
+
+            `_TEST_STORE_INDY;
+            `_TEST_STORE_INDY;
+            `_TEST_STORE_INDY;
+            `_TEST_STORE_INDY;
+            `_TEST_STORE_INDY;
+            `_TEST_STORE_INDY;
+        end
+    endtask
+
+    task TEST_LDA_INDY();
+        begin
+            RESET();
+            $display("LDA ind,Y [B1]");
+
+            `_TEST_LOAD_INDY5(8'h3F, 8'h00);  // nz
+            `_TEST_LOAD_INDY5(8'hF3, 8'h80);  // Nz
+            `_TEST_LOAD_INDY5(8'h00, 8'h02);  // nZ
+
+            `_TEST_LOAD_INDY6(8'h3F, 8'h00);  // nz
+            `_TEST_LOAD_INDY6(8'hF3, 8'h80);  // Nz
+            `_TEST_LOAD_INDY6(8'h00, 8'h02);  // nZ
+        end
+    endtask
+
+    task TEST_CMP_INDY();
+        begin
+            RESET();
+            $display("CMP ind,Y [D1]");
+
+            `_TEST_CMP_INDY5(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
+            `_TEST_CMP_INDY5(8'h42, 8'hC4, 8'h00);    // 42 < C4 (nzc)
+            `_TEST_CMP_INDY5(8'h16, 8'h16, 8'h03);    // 16 = 16 (nZC)
+            `_TEST_CMP_INDY5(8'h4B, 8'h29, 8'h01);    // 48 > 29 (nzC)
+            `_TEST_CMP_INDY5(8'hC4, 8'hF7, 8'h80);    // C4 < F7 (Nzc)
+            `_TEST_CMP_INDY5(8'hB7, 8'h9B, 8'h01);    // B7 > 9B (nzC)
+            `_TEST_CMP_INDY5(8'hED, 8'h6D, 8'h81);    // ED > 6D (NzC)
+            `_TEST_CMP_INDY5(8'hAF, 8'hAF, 8'h03);    // AF = AF (nZC)
+
+            `_TEST_CMP_INDY6(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
+            `_TEST_CMP_INDY6(8'h42, 8'hC4, 8'h00);    // 42 < C4 (nzc)
+            `_TEST_CMP_INDY6(8'h16, 8'h16, 8'h03);    // 16 = 16 (nZC)
+            `_TEST_CMP_INDY6(8'h4B, 8'h29, 8'h01);    // 48 > 29 (nzC)
+            `_TEST_CMP_INDY6(8'hC4, 8'hF7, 8'h80);    // C4 < F7 (Nzc)
+            `_TEST_CMP_INDY6(8'hB7, 8'h9B, 8'h01);    // B7 > 9B (nzC)
+            `_TEST_CMP_INDY6(8'hED, 8'h6D, 8'h81);    // ED > 6D (NzC)
+            `_TEST_CMP_INDY6(8'hAF, 8'hAF, 8'h03);    // AF = AF (nZC)
+        end
+    endtask
+
+    task TEST_SBC_INDY();
+        begin
+            RESET();
+            $display("SBC ind,Y [F1] (decimal)");
+
+            `SET_FLAG_D(1)
+            `_TEST_ALU_INDY5(8'hF1, 8'h97, 8'h12, 1, 8'h85, 8'h3C, 8'h81);  // C 97 - 12 = 85 (NvzC)
+            `_TEST_ALU_INDY5(8'hF1, 8'h98, 8'h82, 1, 8'h16, 8'h3C, 8'h01);  // C 98 - 82 = 16 (nvzC)
+            `_TEST_ALU_INDY5(8'hF1, 8'h83, 8'h95, 1, 8'h88, 8'h3C, 8'h80);  // C 83 - 95 = 88 (Nvzc)
+            `_TEST_ALU_INDY5(8'hF1, 8'h62, 8'h14, 1, 8'h48, 8'h3C, 8'h01);  // C 62 - 14 = 48 (nvzC)
+            `_TEST_ALU_INDY5(8'hF1, 8'h65, 8'h73, 1, 8'h92, 8'h3C, 8'h80);  // C 65 - 73 = 92 (Nvzc)
+            `_TEST_ALU_INDY5(8'hF1, 8'h51, 8'h94, 1, 8'h57, 8'h3C, 8'hC0);  // C 51 - 94 = 57 (NVzc)
+            `_TEST_ALU_INDY5(8'hF1, 8'h22, 8'h22, 1, 8'h00, 8'h3C, 8'h03);  // C 22 - 22 = 00 (nvZC)
+            `_TEST_ALU_INDY5(8'hF1, 8'h95, 8'h95, 1, 8'h00, 8'h3C, 8'h03);  // C 95 - 95 = 00 (nvZC)
+
+            `_TEST_ALU_INDY6(8'hF1, 8'h97, 8'h12, 1, 8'h85, 8'h3C, 8'h81);  // C 97 - 12 = 85 (NvzC)
+            `_TEST_ALU_INDY6(8'hF1, 8'h98, 8'h82, 1, 8'h16, 8'h3C, 8'h01);  // C 98 - 82 = 16 (nvzC)
+            `_TEST_ALU_INDY6(8'hF1, 8'h83, 8'h95, 1, 8'h88, 8'h3C, 8'h80);  // C 83 - 95 = 88 (Nvzc)
+            `_TEST_ALU_INDY6(8'hF1, 8'h62, 8'h14, 1, 8'h48, 8'h3C, 8'h01);  // C 62 - 14 = 48 (nvzC)
+            `_TEST_ALU_INDY6(8'hF1, 8'h65, 8'h73, 1, 8'h92, 8'h3C, 8'h80);  // C 65 - 73 = 92 (Nvzc)
+            `_TEST_ALU_INDY6(8'hF1, 8'h51, 8'h94, 1, 8'h57, 8'h3C, 8'hC0);  // C 51 - 94 = 57 (NVzc)
+            `_TEST_ALU_INDY6(8'hF1, 8'h22, 8'h22, 1, 8'h00, 8'h3C, 8'h03);  // C 22 - 22 = 00 (nvZC)
+            `_TEST_ALU_INDY6(8'hF1, 8'h95, 8'h95, 1, 8'h00, 8'h3C, 8'h03);  // C 95 - 95 = 00 (nvZC)
+
+            $display("SBC ind,Y [F1]");
+
+            `SET_FLAG_D(0)
+            `_TEST_ALU_INDY5(8'hF1, 8'hD7, 8'h21, 1, 8'hB6, 8'h3C, 8'h81);  // C D7 - 21 = B6 (NvzC)
+            `_TEST_ALU_INDY5(8'hF1, 8'hB6, 8'hF0, 1, 8'hC6, 8'h3C, 8'h80);  // C B6 - F0 = C6 (Nvzc)
+            `_TEST_ALU_INDY5(8'hF1, 8'hC6, 8'h64, 0, 8'h61, 8'h3C, 8'h41);  // c C6 - 64 = 61 (nVzC)
+            `_TEST_ALU_INDY5(8'hF1, 8'h00, 8'h33, 1, 8'hCD, 8'h3C, 8'h80);  // C 00 - 33 = CD (Nvzc)
+            `_TEST_ALU_INDY5(8'hF1, 8'h16, 8'h16, 1, 8'h00, 8'h3C, 8'h03);  // C 16 - 16 = 00 (nvZC)
+            `_TEST_ALU_INDY5(8'hF1, 8'hD7, 8'h21, 1, 8'hB6, 8'h3C, 8'h81);  // C D7 - 21 = B6 (NvzC)
+
+            `_TEST_ALU_INDY6(8'hF1, 8'hD7, 8'h21, 1, 8'hB6, 8'h3C, 8'h81);  // C D7 - 21 = B6 (NvzC)
+            `_TEST_ALU_INDY6(8'hF1, 8'hB6, 8'hF0, 1, 8'hC6, 8'h3C, 8'h80);  // C B6 - F0 = C6 (Nvzc)
+            `_TEST_ALU_INDY6(8'hF1, 8'hC6, 8'h64, 0, 8'h61, 8'h3C, 8'h41);  // c C6 - 64 = 61 (nVzC)
+            `_TEST_ALU_INDY6(8'hF1, 8'h00, 8'h33, 1, 8'hCD, 8'h3C, 8'h80);  // C 00 - 33 = CD (Nvzc)
+            `_TEST_ALU_INDY6(8'hF1, 8'h16, 8'h16, 1, 8'h00, 8'h3C, 8'h03);  // C 16 - 16 = 00 (nvZC)
+            `_TEST_ALU_INDY6(8'hF1, 8'hD7, 8'h21, 1, 8'hB6, 8'h3C, 8'h81);  // C D7 - 21 = B6 (NvzC)
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLV();
@@ -2113,6 +2375,15 @@ module OPCODE_tb();
         TEST_BVC_BVS();
         TEST_BCC_BCS();
         TEST_BNE_BEQ();
+
+        TEST_ORA_INDY();
+        TEST_AND_INDY();
+        TEST_EOR_INDY();
+        TEST_ADC_INDY();
+        TEST_STA_INDY();
+        TEST_LDA_INDY();
+        TEST_CMP_INDY();
+        TEST_SBC_INDY();
 
 //        _TEST_LAS();
 //        _TEST_LAX();
