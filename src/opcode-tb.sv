@@ -48,13 +48,14 @@
     CLK = 1; #5; CLK = 0; #5;
 
 `define LOAD_IMM(OPCODE, IMM) \
-    DB = (OPCODE); CLK = 1; #5; CLK = 0; #5; \
+    DB = (OPCODE); CLK = 1; #5; CLK = 0; #5; /* LDx #*/ \
     `SAVE_CURRENT_STATE \
-    DB = (IMM); CLK = 1; #5; CLK = 0; #5;  // LDx #
+    DB = (IMM); CLK = 1; #5; CLK = 0; #5;
 
 `define LOAD_SP(VALUE) \
     `LOAD_IMM(8'hA2, VALUE) /* LDX # */ \
-    DB = 8'h9A; CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; CLK = 0; #5;  // TXS
+    DB = 8'h9A; CLK = 1; #5; CLK = 0; #5; /* TXS */ \
+    CLK = 1; #5; CLK = 0; #5;
 
 `define JUMP(LADDR, HADDR) \
     DB = 8'h4C; CLK = 1; #5; CLK = 0; #5; /* JMP abs */ \
@@ -74,7 +75,6 @@
     `LOAD_IMM(OPCODE, IMM) \
     `NOP_TEST(LAST_ADDR + 2, REGISTER == 0 ? (IMM) : LAST_A, REGISTER == 1 ? (IMM) : LAST_X, \
         REGISTER == 2 ? (IMM) : LAST_Y, LAST_S, (LAST_P & 8'h7D) | (FLAG))
-
 `define _TEST_SHIFT_IMM(OPCODE, ACC, CARRY, RESULT, FLAG_MASK, FLAG) \
     `SET_FLAG_C(CARRY) /* SEC/CLC */ \
     `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
@@ -575,6 +575,26 @@
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, RESULT) \
     CLK = 1; #5; CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
+
+`define _TEST_JSR() \
+    ADDR8 = $random; LOW_ADDR = $random; HIGH_ADDR = $random; \
+    `LOAD_SP(ADDR8); \
+    DB = 8'h20; CLK = 1; #5; CLK = 0; #5; /* JSR abs */ \
+    `SAVE_CURRENT_STATE \
+    DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    LAST_ADDR = LAST_ADDR + 1; \
+    `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[15:8]) \
+    CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 - 1; \
+    `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[7:0]) \
+    CLK = 1; #5; CLK = 0; #5; \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    LAST_ADDR = { HIGH_ADDR, LOW_ADDR }; \
+    `TEST_ADDRESS(LAST_ADDR) \
+    LAST_ADDR = LAST_ADDR + 1; ADDR8 = ADDR8 - 1; \
+    `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
 
 module OPCODE_tb();
@@ -2957,6 +2977,22 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_JSR();
+        begin
+            RESET();
+            $display("JSR abs [20]");
+
+            `_TEST_JSR;
+            `_TEST_JSR;
+            `_TEST_JSR;
+            `_TEST_JSR;
+            `_TEST_JSR;
+            `_TEST_JSR;
+            `_TEST_JSR;
+            `_TEST_JSR;
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLV();
@@ -3082,6 +3118,7 @@ module OPCODE_tb();
         TEST_DEC_ABSX();
         TEST_INC_ABSX();
 
+        TEST_JSR();
 
 //        _TEST_LAS();
 //        _TEST_LAX();
