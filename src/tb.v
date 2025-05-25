@@ -60,7 +60,7 @@ module CPU_TOP_tb();
 //    wire SB_Y, SB_X, Y_SB, X_SB;
 //    wire TA, TM, TW, RMW;
     wire C_IN, C_OUT, PXC; //, HC_OUT, DAA, DSA;
-//    wire ZERO_ADD;
+    wire ZERO_ADD;
 
     reg [7:0] mem [0:767];
 
@@ -77,7 +77,7 @@ module CPU_TOP_tb();
 //        , SB_Y, SB_X, Y_SB, X_SB
 //        , TA, TM, TW, RMW
         , C_IN, C_OUT, PXC //, HC_OUT, DAA, DSA
-//        , ZERO_ADD
+        , ZERO_ADD
     );
 
     always #5 CLK = ~CLK;

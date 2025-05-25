@@ -596,6 +596,26 @@
     LAST_ADDR = LAST_ADDR + 1; ADDR8 = ADDR8 - 1; \
     `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
+`define _TEST_RTS() \
+    ADDR8 = $random; LOW_ADDR = $random; HIGH_ADDR = $random; \
+    `LOAD_SP(ADDR8); \
+    DB = 8'h60; CLK = 1; #5; CLK = 0; #5; /* RTS */ \
+    `SAVE_CURRENT_STATE \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 + 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 + 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    LAST_ADDR = { HIGH_ADDR, LOW_ADDR }; \
+    `TEST_ADDRESS(LAST_ADDR) \
+    CLK = 1; #5; CLK = 0; #5; \
+    LAST_ADDR = LAST_ADDR + 2; \
+    `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
+
 
 module OPCODE_tb();
     reg  RST = 1, CLK = 0;
@@ -2993,6 +3013,22 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_RTS();
+        begin
+            RESET();
+            $display("RTS [60]");
+
+            `_TEST_RTS;
+            `_TEST_RTS;
+            `_TEST_RTS;
+            `_TEST_RTS;
+            `_TEST_RTS;
+            `_TEST_RTS;
+            `_TEST_RTS;
+            `_TEST_RTS;
+        end
+    endtask
+
     initial begin
         TEST_CLC_SEC();
         TEST_CLV();
@@ -3119,6 +3155,7 @@ module OPCODE_tb();
         TEST_INC_ABSX();
 
         TEST_JSR();
+        TEST_RTS();
 
 //        _TEST_LAS();
 //        _TEST_LAX();
