@@ -84,6 +84,8 @@ def pla(i):
     a(ASL_ROL_T, "ASL_ROL_T")
     ACR_C = CPXY_ZP_T1 or ASL_ROL_T1 or CPXY_AD_T1 or CMP_T1 or ADC_SBC_T1 or ASL_ROL_T
     a(ACR_C, "ACR_C")
+    CLI_SEI    = not ( I0 or  I1 or  I2 or nI3 or nI4 or        nI6 or  I7)
+    a(CLI_SEI, "CLI_SEI")
 
     R_DEC_INC  = not (       nI1 or                             nI6)
     a(R_DEC_INC, "LSR_ROR_DEC_INC_T")

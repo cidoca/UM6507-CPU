@@ -5,7 +5,7 @@
 module UM6507_PLA(
     output wire PRE_2CYCLES,
     output wire STACK, IMPL, CLV, IR5_D,
-    output wire AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, ACR_C, RMW,
+    output wire AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, IR5_I, ACR_C, RMW,
     output wire JSR, EOI, PS_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
     output wire RTS, WREA, BR, ADXY2, PCH, ZPG, PCOUT, LSR, AC_DB,
     output wire PGX, PGCR, AND, SB_AC, SHFT, AC_SB,
@@ -60,6 +60,7 @@ module UM6507_PLA(
     assign nTA = !(ADXY_T4 | IND_T5 | ZPD_T2 | AD_T3 | ZPDXY_T3);
 
     assign IR5_C    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |           IR[6] |  IR[7] | T[0]);
+    assign IR5_I    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |          !IR[6] |  IR[7] | T[0]);
 
     wire ASL_ROL    = !(         !IR[1] |                                      IR[6] |  IR[7]);
     wire LR_DI      = !(         !IR[1] |                                     !IR[6]);

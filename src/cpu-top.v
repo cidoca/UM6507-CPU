@@ -38,13 +38,13 @@ module UM6507_TOP(
     wire nBFW, BTKN, T1S;
     BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);
 
-    wire PRE_2CYCLES, STACK, IMPL, CLV, IR5_D, AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, IR5_C, ACR_C;
+    wire PRE_2CYCLES, STACK, IMPL, CLV, IR5_D, AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, IR5_C, IR5_I, ACR_C;
     wire JSR, EOI, nWR, JMP, JRB, ADXY_T3, EOIC, RTS, WREA, BR, ADXY2, PCH, ZPG, LSR, SHFT, ADC_SBC;
     wire SBC, ASRL, NOT_DB, RTS_I, SET_C, INC, NO_ABH, NO_ADL, STKOP, TXS, PGX, PGCR, AND, OR, ADD_0, DLDB, XOR, STXY;
     UM6507_PLA pla(
         PRE_2CYCLES,
         STACK, IMPL, CLV, IR5_D,
-        AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, ACR_C, RMW,
+        AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, IR5_I, ACR_C, RMW,
         JSR, EOI, P_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
         RTS, WREA, BR, ADXY2, PCH, ZPG, PCH_DB, LSR, AC_DB,
         PGX, PGCR, AND, SB_AC, SHFT, AC_SB,
@@ -93,8 +93,8 @@ module UM6507_TOP(
     UM6507_ADH_MUXER adhMux(ADH_BUS, DB_IN, PCH_OUT, SB_BUS, DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, RST);
 
     wire DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C;
-    UM6507_FLAGS flags(P_OUT, DB_BUS, CLV, AVR_V, ACR_C, IR5_D, IR5_C, V_OUT, C_OUT, IR[5], DB7_N, DB6_V, DB_ZDI,
-        DBZ_Z, DB0_C, CLK);
+    UM6507_FLAGS flags(P_OUT, DB_BUS, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, V_OUT, C_OUT, IR[5], DB7_N, DB6_V,
+        DB_ZDI, DBZ_Z, DB0_C, CLK);
 
     assign RW = !(!nWR_DELAY | PCH_DB | PCL_DB);
     assign JSR_T5 = JSR & T[5];
@@ -266,12 +266,12 @@ endmodule
 module UM6507_FLAGS(
     output wire [7:0] OUT,
     input  wire [7:0] DB_BUS,
-    input  wire CLV, AVR_V, ACR_C, IR5_D, IR5_C, AVR, ACR, IR5, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, CLK
+    input  wire CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, AVR, ACR, IR5, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, CLK
 );
 
-    reg N = 0, V = 0, D = 0, Z = 0, C = 0;
+    reg N = 0, V = 0, D = 0, I = 0, Z = 0, C = 0;
 
-    assign OUT = { N, V, 2'b11, D, 1'b1, Z, C };
+    assign OUT = { N, V, 2'b11, D, I, Z, C };
 
     always @ (negedge CLK) begin
         if (DB7_N)
@@ -280,6 +280,8 @@ module UM6507_FLAGS(
             V <= ~(CLV | (AVR_V & !AVR) | (DB6_V & !DB_BUS[6]));
         if (IR5_D | DB_ZDI)
             D <= ~((IR5_D & !IR5) | (DB_ZDI & !DB_BUS[3]));
+        if (IR5_I | DB_ZDI)
+            I <= ~((IR5_I & !IR5) | (DB_ZDI & !DB_BUS[2]));
         if (DBZ_Z | DB_ZDI)
             Z <= ~((DBZ_Z & (DB_BUS != 8'h00)) | (DB_ZDI & !DB_BUS[1]));
         if (IR5_C | ACR_C | DB0_C)

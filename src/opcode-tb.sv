@@ -23,6 +23,11 @@
     `SAVE_CURRENT_STATE \
     CLK = 1; #5; CLK = 0; #5;
 
+`define SET_FLAG_I(C) \
+    DB = (C) ? 8'h78 : 8'h58; CLK = 1; #5; CLK = 0; #5; /* SEI/CLI */ \
+    `SAVE_CURRENT_STATE \
+    CLK = 1; #5; CLK = 0; #5;
+
 `define SET_FLAG_D(D) \
     DB = (D) ? 8'hF8 : 8'hD8; CLK = 1; #5; CLK = 0; #5; /* SED/CLD */ \
     `SAVE_CURRENT_STATE \
@@ -308,39 +313,43 @@
 `define _TEST_CMP_INDX(ACC, MEM_VALUE, FLAG) \
     `_TEST_ALU_INDX(8'hC1, ACC, MEM_VALUE, 0, LAST_A, 8'h7C, FLAG)
 
-`define _TEST_PHA(ACC, SP) \
-    `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
-    `LOAD_SP(SP) /* LDX #/TXS */ \
+`define _TEST_PHA() \
+    VALUE = $random; ADDR8 = $random; \
+    `LOAD_IMM(8'hA9, VALUE) /* LDA # */ \
+    `LOAD_SP(ADDR8) /* LDX #/TXS */ \
     DB = 8'h48; CLK = 1; #5; CLK = 0; #5; /* PHA*/ \
     `SAVE_CURRENT_STATE \
     CLK = 1; #5; CLK = 0; #5; \
-    `TEST_STORE({ 8'h01, SP }, ACC) \
+    `TEST_STORE({ 8'h01, ADDR8 }, VALUE) \
     CLK = 1; #5; CLK = 0; #5; \
-    ADDR8 = SP - 1; \
+    ADDR8 = ADDR8 - 1; \
     `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
-`define _TEST_PHP(ACC, OVERFLOW, DECIMAL, CARRY, SP, FLAG) \
-    `LOAD_SP(SP) /* LDX #/TXS */ \
+`define _TEST_PHP(ACC, OVERFLOW, DECIMAL, INT, CARRY, FLAG) \
+    ADDR8 = $random; \
+    `LOAD_SP(ADDR8) /* LDX #/TXS */ \
     `SET_FLAG_V(OVERFLOW) /* CLV/ADD */ \
     `SET_FLAG_D(DECIMAL) /* CLD/SED */ \
+    `SET_FLAG_I(INT) /* CLI/SEI */ \
     `SET_FLAG_C(CARRY)  /* CLC/SEC */ \
     `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
     DB = 8'h08; CLK = 1; #5; CLK = 0; #5; /* PHP */ \
     `SAVE_CURRENT_STATE \
     CLK = 1; #5; CLK = 0; #5; \
-    `TEST_STORE({ 8'h01, SP }, FLAG) \
+    `TEST_STORE({ 8'h01, ADDR8 }, FLAG) \
     CLK = 1; #5; CLK = 0; #5; \
-    ADDR8 = SP - 1; \
+    ADDR8 = ADDR8 - 1; \
     `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
-`define _TEST_PULL(PLA, MEM_VALUE, SP, FLAG_MASK, FLAG) \
-    `LOAD_SP(SP) /* LDX #/TXS */ \
+`define _TEST_PULL(PLA, MEM_VALUE, FLAG_MASK, FLAG) \
+    ADDR8 = $random; \
+    `LOAD_SP(ADDR8) /* LDX #/TXS */ \
     DB = PLA ? 8'h68 : 8'h28; CLK = 1; #5; CLK = 0; #5; /* PLA/PLP */ \
     `SAVE_CURRENT_STATE \
     CLK = 1; #5; CLK = 0; #5; \
-    `TEST_ADDRESS({ 8'h01, SP }) \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
     CLK = 1; #5; CLK = 0; #5; \
-    ADDR8 = SP + 1; \
+    ADDR8 = ADDR8 + 1; \
     `TEST_ADDRESS({ 8'h01, ADDR8 }) \
     DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 1, PLA ? (MEM_VALUE) : LAST_A, LAST_X, LAST_Y, ADDR8, (LAST_P & (FLAG_MASK)) | (FLAG))
@@ -648,6 +657,22 @@ module OPCODE_tb();
 
             `SET_FLAG_C(0)
             `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hFE)            // c
+        end
+    endtask
+
+    task TEST_CLI_SEI();
+        begin
+            RESET();
+            $display("CLI/SEI [58/78]");
+
+            `SET_FLAG_I(0)
+            `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hFB)            // i
+
+            `SET_FLAG_I(1)
+            `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & 8'hFB) | 8'h04)  // I
+
+            `SET_FLAG_I(0)
+            `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hFB)            // i
         end
     endtask
 
@@ -2036,10 +2061,10 @@ module OPCODE_tb();
             RESET();
             $display("PHA [48]");
 
-            `_TEST_PHA(8'h5D, 8'hFF);
-            `_TEST_PHA(8'h83, 8'hCD);
-            `_TEST_PHA(8'h25, 8'h42);
-            `_TEST_PHA(8'h11, 8'h00);
+            `_TEST_PHA;
+            `_TEST_PHA;
+            `_TEST_PHA;
+            `_TEST_PHA;
         end
     endtask
 
@@ -2048,14 +2073,22 @@ module OPCODE_tb();
             RESET();
             $display("PHP [08]");
 
-            `_TEST_PHP(8'h02, 0, 0, 0, 8'hFF, 8'h34);
-            `_TEST_PHP(8'h00, 0, 1, 0, 8'hB5, 8'h3E);
-            `_TEST_PHP(8'h80, 0, 0, 1, 8'h73, 8'hB5);
-            `_TEST_PHP(8'h00, 0, 1, 1, 8'h38, 8'h3F);
-            `_TEST_PHP(8'h02, 1, 0, 0, 8'hFF, 8'h74);
-            `_TEST_PHP(8'h00, 1, 1, 0, 8'hB5, 8'h7E);
-            `_TEST_PHP(8'h80, 1, 0, 1, 8'h73, 8'hF5);
-            `_TEST_PHP(8'h00, 1, 1, 1, 8'h38, 8'h7F);
+            `_TEST_PHP(8'h02, 0, 0, 0, 0, 8'h30);
+            `_TEST_PHP(8'h00, 0, 0, 0, 1, 8'h33);
+            `_TEST_PHP(8'h80, 0, 0, 1, 0, 8'hB4);
+            `_TEST_PHP(8'h00, 0, 0, 1, 1, 8'h37);
+            `_TEST_PHP(8'h02, 0, 1, 0, 0, 8'h38);
+            `_TEST_PHP(8'h00, 0, 1, 0, 1, 8'h3B);
+            `_TEST_PHP(8'h80, 0, 1, 1, 0, 8'hBC);
+            `_TEST_PHP(8'h00, 0, 1, 1, 1, 8'h3F);
+            `_TEST_PHP(8'h02, 1, 0, 0, 0, 8'h70);
+            `_TEST_PHP(8'h00, 1, 0, 0, 1, 8'h73);
+            `_TEST_PHP(8'h80, 1, 0, 1, 0, 8'hF4);
+            `_TEST_PHP(8'h00, 1, 0, 1, 1, 8'h77);
+            `_TEST_PHP(8'h02, 1, 1, 0, 0, 8'h78);
+            `_TEST_PHP(8'h00, 1, 1, 0, 1, 8'h7B);
+            `_TEST_PHP(8'h80, 1, 1, 1, 0, 8'hFC);
+            `_TEST_PHP(8'h00, 1, 1, 1, 1, 8'h7F);
         end
     endtask
 
@@ -2064,9 +2097,9 @@ module OPCODE_tb();
             RESET();
             $display("PLA [68]");
 
-            `_TEST_PULL(1, 8'h00, 8'hFA, 8'h7D, 8'h02);
-            `_TEST_PULL(1, 8'h3E, 8'h58, 8'h7D, 8'h00);
-            `_TEST_PULL(1, 8'h92, 8'hFF, 8'h7D, 8'h80);
+            `_TEST_PULL(1, 8'h00, 8'h7D, 8'h02);
+            `_TEST_PULL(1, 8'h3E, 8'h7D, 8'h00);
+            `_TEST_PULL(1, 8'h92, 8'h7D, 8'h80);
         end
     endtask
 
@@ -2075,13 +2108,14 @@ module OPCODE_tb();
             RESET();
             $display("PLP [28]");
 
-            `_TEST_PULL(0, 8'h00, 8'hFA, 8'h34, 8'h00);
-            `_TEST_PULL(0, 8'hFF, 8'h58, 8'h34, 8'hCB);
-            `_TEST_PULL(0, 8'h80, 8'hFF, 8'h34, 8'h80);
-            `_TEST_PULL(0, 8'h40, 8'h35, 8'h34, 8'h40);
-            `_TEST_PULL(0, 8'h08, 8'h04, 8'h34, 8'h08);
-            `_TEST_PULL(0, 8'h02, 8'hBA, 8'h34, 8'h02);
-            `_TEST_PULL(0, 8'h01, 8'h66, 8'h34, 8'h01);
+            `_TEST_PULL(0, 8'h00, 8'h30, 8'h00);
+            `_TEST_PULL(0, 8'hFF, 8'h30, 8'hCF);
+            `_TEST_PULL(0, 8'h80, 8'h30, 8'h80);
+            `_TEST_PULL(0, 8'h40, 8'h30, 8'h40);
+            `_TEST_PULL(0, 8'h08, 8'h30, 8'h08);
+            `_TEST_PULL(0, 8'h04, 8'h30, 8'h04);
+            `_TEST_PULL(0, 8'h02, 8'h30, 8'h02);
+            `_TEST_PULL(0, 8'h01, 8'h30, 8'h01);
         end
     endtask
 
@@ -3031,6 +3065,7 @@ module OPCODE_tb();
 
     initial begin
         TEST_CLC_SEC();
+        TEST_CLI_SEI();
         TEST_CLV();
         TEST_CLD_SED();
 
