@@ -29,41 +29,22 @@ module UM6507_TOP(
     assign DB_OUT = DB_BUS;
 
     wire [5:0] T;
-    wire TM, TW, TW_DELAY, nTA, RMW, nWR_DELAY, LAST_CYCLE;
+    wire TM, TW, TW_DELAY, nTA, RMW, nWR, nWR_DELAY, PCL_DB, PCH_DB, T1S, LAST_CYCLE;
     UM6507_STATES t(T, TM, TW, TW_DELAY, nWR_DELAY, PCL_DB, nTA, RMW, nWR, PCH_DB, T1S, LAST_CYCLE, CLK, RST);
 
     wire [7:0] IR;
-    UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);
-
-    wire nBFW, BTKN, T1S;
-    BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);
-
-    wire PRE_2CYCLES, STACK, IMPL, CLV, IR5_D, AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, IR5_C, IR5_I, ACR_C;
-    wire JSR, EOI, nWR, JMP, JRB, ADXY_T3, EOIC, RTS, WREA, BR, ADXY2, PCH, ZPG, LSR, SHFT, ADC_SBC;
-    wire SBC, ASRL, NOT_DB, RTS_I, SET_C, INC, NO_ABH, NO_ADL, STKOP, TXS, PGX, PGCR, AND, OR, ADD_0, DLDB, XOR, STXY;
-    UM6507_PLA pla(
-        PRE_2CYCLES,
-        STACK, IMPL, CLV, IR5_D,
-        AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, IR5_I, ACR_C, RMW,
-        JSR, EOI, P_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
-        RTS, WREA, BR, ADXY2, PCH, ZPG, PCH_DB, LSR, AC_DB,
-        PGX, PGCR, AND, SB_AC, SHFT, AC_SB,
-        ADC_SBC, SBC, ASRL, NOT_DB, RTS_I, SET_C, OR, ADD_0, DLDB, XOR,
-        INC, NO_ABH, ADL_ADD, NO_ADL, STKOP, S_ADL,
-        SB_Y, S_SB, SB_X, TXS, X_SB,
-        Y_SB, STXY,
-        IR, DB_IN, T, TM, TW, TW_DELAY);
+    UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);   // RDY
 
     wire [7:0] PCL_OUT, PCH_OUT;
     wire ADL_PCL, ADH_PCH, INC_PC;
-    UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, CLK, RST);
+    UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, CLK);
 
-    wire ADH_ABH, ADL_ABL, PCH_ADH;
-    UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, ADH_ABH, CLK);
-    UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, ADL_ABL, CLK);
+    wire ADH_ABH, ADL_ABL;
+    UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, ADH_ABH, CLK);  // RDY
+    UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, ADL_ABL, CLK);   // RDY
 
     wire [7:0] ALU_OUT;
-    wire DAA, DSA, V_OUT, HC_OUT, C_OUT, PXC, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN;
+    wire DAA, DSA, V_OUT, HC_OUT, C_OUT, PXC, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN, AND, OR, XOR, LSR;
     UM6507_ALU alu(ALU_OUT, V_OUT, HC_OUT, C_OUT, PXC, DB_BUS, ADL_BUS, SB_BUS, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD,
         AND, OR, XOR, LSR, C_IN, DAA, CLK);
 
@@ -72,17 +53,24 @@ module UM6507_TOP(
 
     wire SB_S, SB_X, SB_Y, SB_AC;
     wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT;
-    UM6507_REGISTER rS(S_OUT, SB_BUS, SB_S, CLK);
+    UM6507_REGISTER rS(S_OUT, SB_BUS, SB_S, CLK);   // RDY
     UM6507_REGISTER rX(X_OUT, SB_BUS, SB_X, CLK);
     UM6507_REGISTER rY(Y_OUT, SB_BUS, SB_Y, CLK);
     UM6507_REGISTER rA(A_OUT, DAA_OUT, SB_AC, CLK);
 
-    wire S_SB, X_SB, Y_SB, ADD_SB, AC_SB;
+    wire [7:0] P_OUT;
+    wire DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C;
+    UM6507_FLAGS flags(P_OUT, DB_BUS, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, V_OUT, C_OUT, IR[5], DB7_N, DB6_V,
+        DB_ZDI, DBZ_Z, DB0_C, CLK);
+
+    wire BR, nBFW, BTKN;
+    BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);    // NO RDY
+
+    wire DL_DB, SB_DB, PCH_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB;
     UM6507_SB_MUXER sbMux(SB_BUS, DB_IN, PCH_OUT, A_OUT, S_OUT, X_OUT, Y_OUT, ALU_OUT, DL_DB, SB_DB, PCH_ADH, SB_ADH,
         S_SB, X_SB, Y_SB, ADD_SB, AC_SB);
 
-    wire [7:0] P_OUT;
-    wire DL_DB, SB_DB, PCL_DB, PCH_DB, P_DB, AC_DB;
+    wire P_DB, AC_DB;
     UM6507_DB_MUXER dbMux(DB_BUS, DB_IN, PCL_OUT, PCH_OUT, SB_BUS, P_OUT, A_OUT, DL_DB, PCL_DB, PCH_DB, SB_DB, P_DB,
         AC_DB);
 
@@ -92,39 +80,11 @@ module UM6507_TOP(
     wire DL_ADH, SB_ADH, ZERO_ADH, ONE_ADH;
     UM6507_ADH_MUXER adhMux(ADH_BUS, DB_IN, PCH_OUT, SB_BUS, DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, RST);
 
-    wire DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C;
-    UM6507_FLAGS flags(P_OUT, DB_BUS, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, V_OUT, C_OUT, IR[5], DB7_N, DB6_V,
-        DB_ZDI, DBZ_Z, DB0_C, CLK);
-
-    assign RW = !(!nWR_DELAY | PCH_DB | PCL_DB);
-    assign JSR_T5 = JSR & T[5];
-    assign ADL_ABL = !(TM | TW | PGCR);
-    assign ADH_ABH = !(TM | TW | NO_ABH | (!PXC & PGX & !BR));
-    assign DL_DB = nWR_DELAY & (TW | !((IMPL & !STACK) | !(T[0] | ADXY2)) | DLDB);
-    assign SB_DB = SHFT | STXY | (JSR & T[2]) | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY)) | (BR & T[2]);
-    assign nDB_ADD = NOT_DB | (BR & T[3] & !nBFW);
-    assign LAST_CYCLE = PRE_2CYCLES | EOI | (EOIC & !C_OUT) | (BR & T[3] & !T1S) | (!nTA & !RMW & !JMP) | TW;
-    assign INC_PC = !RST & (T[1] | (T[2] & !IMPL) | ADXY_T3 | (RTS & T[0]));
-    assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW)) | (BR & T[3] & !nBFW) | (RTS_I & ADL_ADD);
-    assign ADD_SB = T[1] | STKOP | TW_DELAY | PGX | JSR_T5;
-    assign SB_S = TXS | STKOP | (JSR & T[2]);
-    assign DB7_N = ACR_C | SB_AC | SB_X | SB_Y | BIT_T0 | DB_PS | TW_DELAY;
-    assign DBZ_Z = ACR_C | SB_AC | SB_X | SB_Y | BIT_T1 | TW_DELAY;
-    assign DB6_V = BIT_T0 | DB_PS;
-    assign DB_ZDI = DB_PS;
-    assign DB0_C = DB_PS;    // Could use DB_ZDI
-    assign DAA = P_OUT[3] & ADC_SBC & !SBC;
-    assign DSA = P_OUT[3] & SBC;
-    assign DL_ADL = ZPG;
-    assign DL_ADH = WREA | JRB;
-    assign ZERO_ADH = ZPG;
-    assign ONE_ADH = S_ADL;
-    assign ZERO_ADD = INC | ADD_0;
-    assign ADD_ADL = NO_ADL; // & !PGX; // [INCOMPLETE]
-    assign SB_ADH = (BR & T[3]) | PGX;
-    assign PCH_ADH = BR & T[3];
-    assign ADL_PCL = T[0] | (BR & T[3]) | (RTS & T[5]);
-    assign ADH_PCH = T[0] | PCH; // INCOMPLETE
+    UM6507_LOGIC_PLA lp(RW, nTA, RMW, nWR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5,
+        nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, DAA, DSA, SB_S, SB_X, SB_Y, SB_AC, DL_DB, SB_DB, PCH_ADH,
+        SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB, P_DB, AC_DB, DL_ADL, S_ADL, ADD_ADL, DL_ADH, ZERO_ADH, ONE_ADH, CLV,
+        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, IR, DB_IN, P_OUT, T, nWR_DELAY, TM, TW,
+        TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RST);
 
     ////////////// DEBUG ///////////////
     assign PC_DBG = { PCH_OUT, PCL_OUT };
@@ -210,7 +170,7 @@ endmodule
 module UM6507_PROGRAM_COUNTER(
     output wire [7:0] PCL, PCH,
     input  wire [7:0] ADL, ADH,
-    input  wire ADL_PCL, ADH_PCH, INC, CLK, RST
+    input  wire ADL_PCL, ADH_PCH, INC, CLK
 );
 
     reg [15:0] PC = 0;
@@ -222,9 +182,9 @@ module UM6507_PROGRAM_COUNTER(
     always @ (negedge CLK) begin
         if (INC)
             PC <= INC_PC;
-        if (ADL_PCL | RST)
+        if (ADL_PCL)
             PC[7:0] <= ADL;
-        if (ADH_PCH | RST)
+        if (ADH_PCH)
             PC[15:8] <= ADH;
     end
 
