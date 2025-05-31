@@ -6,17 +6,23 @@
     LAST_ADDR = ADDRESS; LAST_A = A_OUT; LAST_X = X_OUT; LAST_Y = Y_OUT; LAST_S = S_OUT; LAST_P = P_OUT;
 
 `define TEST(ADDR, A, X, Y, S, P) \
-    if ((ADDR) != ADDRESS || (A) != A_OUT || (X) != X_OUT || (Y) != Y_OUT || (S) != S_OUT || (P) != P_OUT) \
+    if ((ADDR) != ADDRESS || (A) != A_OUT || (X) != X_OUT || (Y) != Y_OUT || (S) != S_OUT || (P) != P_OUT) begin \
+        ERROR = 1; \
         $display("### EXPECTED PC:%4X A:%X X:%X Y:%X S:%X P:%X RESULT PC:%X A:%X X:%X Y:%X S:%X P:%X LINE %1d", \
-            ADDR, A, X, Y, S, P, ADDRESS, A_OUT, X_OUT, Y_OUT, S_OUT, P_OUT, `__LINE__);
+            ADDR, A, X, Y, S, P, ADDRESS, A_OUT, X_OUT, Y_OUT, S_OUT, P_OUT, `__LINE__); \
+    end
 
 `define TEST_ADDRESS(ADDR) \
-    if ((ADDR) != ADDRESS || !RW) \
-        $display("### EXPECTED PC:%4X RW:1 RESULT PC:%4X RW:%b LINE %ld", ADDR, ADDRESS, RW, `__LINE__);
+    if ((ADDR) != ADDRESS || !RW) begin \
+        ERROR = 1; \
+        $display("### EXPECTED PC:%4X RW:1 RESULT PC:%4X RW:%b LINE %ld", ADDR, ADDRESS, RW, `__LINE__); \
+    end
 
 `define TEST_STORE(ADDR, VALUE) \
-    if ((ADDR) != ADDRESS || (VALUE) != DB_OUT || RW) \
-        $display("### EXPECTED PC:%4X DB_OUT:%2X RW:0 RESULT PC:%4X DB_OUT:%2X RW:%b LINE %ld", ADDR, VALUE, ADDRESS, DB_OUT, RW, `__LINE__);
+    if ((ADDR) != ADDRESS || (VALUE) != DB_OUT || RW) begin \
+        ERROR = 1; \
+        $display("### EXPECTED PC:%4X DB_OUT:%2X RW:0 RESULT PC:%4X DB_OUT:%2X RW:%b LINE %ld", ADDR, VALUE, ADDRESS, DB_OUT, RW, `__LINE__); \
+    end
 
 `define SET_FLAG_C(C) \
     DB = (C) ? 8'h38 : 8'h18; CLK = 1; #5; CLK = 0; #5; /* SEC/CLC */ \
@@ -625,9 +631,33 @@
     LAST_ADDR = LAST_ADDR + 2; \
     `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
+`define _TEST_BRK() \
+    LOW_ADDR = $random; HIGH_ADDR = $random; \
+    DB = 8'h00; CLK = 1; #5; CLK = 0; #5; /* BRK */ \
+    ADDR8 = S_OUT; \
+    `SAVE_CURRENT_STATE \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 - 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 - 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 - 1; \
+    `TEST_ADDRESS({ 16'hFFFC }) \
+    DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 16'hFFFD }) \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    LAST_ADDR = { HIGH_ADDR, LOW_ADDR }; \
+    `TEST_ADDRESS(LAST_ADDR) \
+    LAST_ADDR = LAST_ADDR + 1; \
+    `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
+
 
 module OPCODE_tb();
-    reg  RST = 1, CLK = 0;
+    reg  ERROR = 1, RST = 1, CLK = 1;
     wire RW;
     reg  [7:0] DB = 0;
     wire [15:0] ADDRESS, PC;
@@ -638,15 +668,26 @@ module OPCODE_tb();
 
     UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST, PC, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT);
 
-    task RESET();
+    task RESET_IF_ERROR();
         begin
-            CLK = 1; RST = 1; #5; CLK = 0; #5; RST = 0; #5;
+            if (ERROR) begin
+                ERROR = 0; DB = 0;
+                CLK = 1; RST = 1; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+                CLK = 1; RST = 0; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
+            end
         end
     endtask
 
     task TEST_CLC_SEC();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CLC/SEC [18/38]");
 
             `SET_FLAG_C(0)
@@ -662,7 +703,7 @@ module OPCODE_tb();
 
     task TEST_CLI_SEI();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CLI/SEI [58/78]");
 
             `SET_FLAG_I(0)
@@ -678,15 +719,17 @@ module OPCODE_tb();
 
     task TEST_CLV();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CLV [B8]");
 
             `SET_FLAG_V(0)
             `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hBF)            // v
 
             `SET_FLAG_V(1)
-            if ((P_OUT & 8'h40) != 8'h40)                                                       // V
+            if ((P_OUT & 8'h40) != 8'h40) begin                                                 // V
+                ERROR = 1;
                 $display("### EXPECTED overflow flag LINE %ld", `__LINE__);
+            end
 
             `SET_FLAG_V(0)
             `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P & 8'hBF)            // v
@@ -695,7 +738,7 @@ module OPCODE_tb();
 
     task TEST_CLD_SED();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CLD/SED [D8/F8]");
 
             `SET_FLAG_D(0)
@@ -711,7 +754,7 @@ module OPCODE_tb();
 
     task TEST_LDx_IMM();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA # [A9]");
 
             `_TEST_LOAD_IMM(8'hA9, 8'h3F, 0, 8'h00);  // nz
@@ -734,7 +777,7 @@ module OPCODE_tb();
 
     task TEST_Txx();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("TAX/TAY [AA/A8]");
 
             `LOAD_IMM(8'hA9, 8'h55)     // LDA #55
@@ -855,7 +898,7 @@ module OPCODE_tb();
 
     task TEST_INx();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("INX [E8]");
 
             `LOAD_IMM(8'hA2, 8'hFE)                 // LDX #FE
@@ -904,7 +947,7 @@ module OPCODE_tb();
 
     task TEST_DEx();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("DEX [CA]");
 
             `LOAD_IMM(8'hA2, 8'h02)                 // LDX #02
@@ -953,7 +996,7 @@ module OPCODE_tb();
 
     task TEST_ORA_IMM();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA # [09]");
 
             `_TEST_ALU_IMM(8'h09, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);    // 00 | AA = AA (Nz)
@@ -967,7 +1010,7 @@ module OPCODE_tb();
 
     task TEST_AND_IMM();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND # [29]");
 
             `_TEST_ALU_IMM(8'h29, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);    // FF & 55 = 55 (nz)
@@ -980,7 +1023,7 @@ module OPCODE_tb();
 
     task TEST_EOR_IMM();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR # [49]");
 
             `_TEST_ALU_IMM(8'h49, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);    // FF ^ 55 = AA (Nz)
@@ -993,7 +1036,7 @@ module OPCODE_tb();
 
     task TEST_ASL_A();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ASL A [0A]");
 
             `_TEST_SHIFT_IMM(8'h0A, 8'h50, 0, 8'hA0, 8'h7C, 8'h80);         // 50 << 1 = A0 (Nzc)
@@ -1006,7 +1049,7 @@ module OPCODE_tb();
 
     task TEST_ROL_A();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROL A [2A]");
 
             `_TEST_SHIFT_IMM(8'h2A, 8'h40, 0, 8'h80, 8'h7C, 8'h80);         // c 40 << 1 = 80 (Nzc)
@@ -1018,7 +1061,7 @@ module OPCODE_tb();
 
     task TEST_LSR_A();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LSR A [4A]");
 
             `_TEST_SHIFT_IMM(8'h4A, 8'h0A, 0, 8'h05, 8'h7C, 8'h00);         // 0A >> 1 = 05 (nzc)
@@ -1031,7 +1074,7 @@ module OPCODE_tb();
 
     task TEST_ROR_A();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROR A [6A]");
 
             `_TEST_SHIFT_IMM(8'h6A, 8'h02, 0, 8'h01, 8'h7C, 8'h00);         // c 02 >> 1 = 01 (nzc)
@@ -1043,7 +1086,7 @@ module OPCODE_tb();
 
     task TEST_CPx_IMM(input [7:0] LOAD, CMP, input [32 * 8 - 1:0] MESSAGE);
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("%0s", MESSAGE);
 
             DB = LOAD; CLK = 1; #5; CLK = 0; #5;
@@ -1102,7 +1145,7 @@ module OPCODE_tb();
 
     task TEST_ADC_IMM();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC # [69] (decimal)");
 
             `SET_FLAG_D(1);
@@ -1132,7 +1175,7 @@ module OPCODE_tb();
 
     task TEST_SBC_IMM();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC # [E9] (decimal)");
 
             `SET_FLAG_D(1)
@@ -1159,7 +1202,7 @@ module OPCODE_tb();
 
     task TEST_LDx_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA zpg [A5]");
 
             `_TEST_LOAD_ZPG(8'hA5, 8'h3F, 0, 8'h00);  // nz
@@ -1182,7 +1225,7 @@ module OPCODE_tb();
 
     task TEST_ORA_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA zpg [05]");
 
             `_TEST_ALU_ZPG(8'h05, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -1196,7 +1239,7 @@ module OPCODE_tb();
 
     task TEST_AND_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND zpg [25]");
 
             `_TEST_ALU_ZPG(8'h25, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -1209,7 +1252,7 @@ module OPCODE_tb();
 
     task TEST_EOR_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR zpg [45]");
 
             `_TEST_ALU_ZPG(8'h45, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -1222,7 +1265,7 @@ module OPCODE_tb();
 
     task TEST_CPx_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP zpg [C5]");
 
             `_TEST_CMP_ZPG(8'hC5, 8'hA9, 8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -1260,7 +1303,7 @@ module OPCODE_tb();
 
     task TEST_ADC_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC zpg [65] (decimal)");
 
             `SET_FLAG_D(1);
@@ -1290,7 +1333,7 @@ module OPCODE_tb();
 
     task TEST_SBC_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC zpg [E5] (decimal)");
 
             `SET_FLAG_D(1)
@@ -1317,7 +1360,7 @@ module OPCODE_tb();
 
     task TEST_BIT_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("BIT zpg [24]");
 
             `_TEST_ALU_ZPG(8'h24, 8'h55, 8'hF0, 0, LAST_A, 8'h3D, 8'hC0);  // NVz
@@ -1329,7 +1372,7 @@ module OPCODE_tb();
 
     task TEST_STx_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA zpg [85]");
 
             `_TEST_STORE_ZPG(8'h85, 8'hA9);
@@ -1352,7 +1395,7 @@ module OPCODE_tb();
 
     task TEST_ASL_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ASL zpg [06]");
 
             `_TEST_ALU_RMW_ZPG(8'h06, 8'h50, 0, 8'hA0, 8'h7C, 8'h80);     // 50 << 1 = A0 (Nzc)
@@ -1365,7 +1408,7 @@ module OPCODE_tb();
 
     task TEST_ROL_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROL zpg [26]");
 
             `_TEST_ALU_RMW_ZPG(8'h26, 8'h40, 0, 8'h80, 8'h7C, 8'h80);     // c 40 << 1 = 80 (Nzc)
@@ -1377,7 +1420,7 @@ module OPCODE_tb();
 
     task TEST_LSR_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LSR zpg [46]");
 
             `_TEST_ALU_RMW_ZPG(8'h46, 8'h0A, 0, 8'h05, 8'h7C, 8'h00);     // 0A >> 1 = 05 (nzc)
@@ -1390,7 +1433,7 @@ module OPCODE_tb();
 
     task TEST_ROR_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROR zpg [66]");
 
             `_TEST_ALU_RMW_ZPG(8'h66, 8'h02, 0, 8'h01, 8'h7C, 8'h00);     // c 02 >> 1 = 01 (nzc)
@@ -1402,7 +1445,7 @@ module OPCODE_tb();
 
     task TEST_DEC_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("DEC zpg [C6]");
 
             `_TEST_ALU_RMW_ZPG(8'hC6, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
@@ -1413,7 +1456,7 @@ module OPCODE_tb();
 
     task TEST_INC_ZPG();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("INC zpg [E6]");
 
             `_TEST_ALU_RMW_ZPG(8'hE6, 8'hFE, 0, 8'hFF, 8'h7D, 8'h80);     // FE + 1 = FF (Nz)
@@ -1424,7 +1467,7 @@ module OPCODE_tb();
 
     task TEST_BIT_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("BIT abs [2C]");
 
             `_TEST_ALU_ABS(8'h2C, 8'h55, 8'hF0, 0, LAST_A, 8'h3D, 8'hC0);  // NVz
@@ -1436,7 +1479,7 @@ module OPCODE_tb();
 
     task TEST_ORA_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA abs [0D]");
 
             `_TEST_ALU_ABS(8'h0D, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -1450,7 +1493,7 @@ module OPCODE_tb();
 
     task TEST_AND_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND abs [2D]");
 
             `_TEST_ALU_ABS(8'h2D, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -1463,7 +1506,7 @@ module OPCODE_tb();
 
     task TEST_EOR_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR abs [4D]");
 
             `_TEST_ALU_ABS(8'h4D, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -1476,7 +1519,7 @@ module OPCODE_tb();
 
     task TEST_ADC_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC abs [6D] (decimal)");
 
             `SET_FLAG_D(1)
@@ -1506,7 +1549,7 @@ module OPCODE_tb();
 
     task TEST_STx_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA abs [8D]");
 
             `_TEST_STORE_ABS(8'h8D, 8'hA9);
@@ -1529,7 +1572,7 @@ module OPCODE_tb();
 
     task TEST_LDx_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA abs [AD]");
 
             `_TEST_LOAD_ABS(8'hAD, 8'h3F, 0, 8'h00);  // nz
@@ -1552,7 +1595,7 @@ module OPCODE_tb();
 
     task TEST_CPx_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP abs [CD]");
 
             `_TEST_CMP_ABS(8'hCD, 8'hA9, 8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -1590,7 +1633,7 @@ module OPCODE_tb();
 
     task TEST_SBC_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC abs [ED] (decimal)");
 
             `SET_FLAG_D(1)
@@ -1617,7 +1660,7 @@ module OPCODE_tb();
 
     task TEST_ASL_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ASL abs [0E]");
 
             `_TEST_ALU_RMW_ABS(8'h0E, 8'h50, 0, 8'hA0, 8'h7C, 8'h80);     // 50 << 1 = A0 (Nzc)
@@ -1630,7 +1673,7 @@ module OPCODE_tb();
 
     task TEST_ROL_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROL abs [2E]");
 
             `_TEST_ALU_RMW_ABS(8'h2E, 8'h40, 0, 8'h80, 8'h7C, 8'h80);     // c 40 << 1 = 80 (Nzc)
@@ -1642,7 +1685,7 @@ module OPCODE_tb();
 
     task TEST_LSR_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LSR abs [4E]");
 
             `_TEST_ALU_RMW_ABS(8'h4E, 8'h0A, 0, 8'h05, 8'h7C, 8'h00);     // 0A >> 1 = 05 (nzc)
@@ -1655,7 +1698,7 @@ module OPCODE_tb();
 
     task TEST_ROR_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROR abs [6E]");
 
             `_TEST_ALU_RMW_ABS(8'h6E, 8'h02, 0, 8'h01, 8'h7C, 8'h00);     // c 02 >> 1 = 01 (nzc)
@@ -1667,7 +1710,7 @@ module OPCODE_tb();
 
     task TEST_DEC_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("DEC abs [CE]");
 
             `_TEST_ALU_RMW_ABS(8'hCE, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
@@ -1678,7 +1721,7 @@ module OPCODE_tb();
 
     task TEST_INC_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("INC abs [EE]");
 
             `_TEST_ALU_RMW_ABS(8'hEE, 8'hFE, 0, 8'hFF, 8'h7D, 8'h80);     // FE + 1 = FF (Nz)
@@ -1689,7 +1732,7 @@ module OPCODE_tb();
 
     task TEST_ORA_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA zpg,X [15]");
 
             `_TEST_ALU_ZPX(8'h15, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -1703,7 +1746,7 @@ module OPCODE_tb();
 
     task TEST_AND_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND zpg,X [35]");
 
             `_TEST_ALU_ZPX(8'h35, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -1716,7 +1759,7 @@ module OPCODE_tb();
 
     task TEST_EOR_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR zpg,X [55]");
 
             `_TEST_ALU_ZPX(8'h55, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -1729,7 +1772,7 @@ module OPCODE_tb();
 
     task TEST_ADC_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC zpg,X [75] (decimal)");
 
             `SET_FLAG_D(1);
@@ -1759,7 +1802,7 @@ module OPCODE_tb();
 
     task TEST_STx_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA zpg,X [95]");
 
             `_TEST_STORE_ZPX(8'h95, 8'hA9, 8'hA2);
@@ -1782,7 +1825,7 @@ module OPCODE_tb();
 
     task TEST_LDx_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA zpg,X [B5]");
 
             `_TEST_LOAD_ZPX(8'hB5, 8'hA2, 8'h3F, 0, 8'h00);  // nz
@@ -1805,7 +1848,7 @@ module OPCODE_tb();
 
     task TEST_CMP_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP zpg,X [D5]");
 
             `_TEST_CMP_ZPX(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -1821,7 +1864,7 @@ module OPCODE_tb();
 
     task TEST_SBC_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC zpg,X [F5] (decimal)");
 
             `SET_FLAG_D(1)
@@ -1848,7 +1891,7 @@ module OPCODE_tb();
 
     task TEST_ASL_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ASL zpg,X [16]");
 
             `_TEST_ALU_RMW_ZPX(8'h16, 8'h50, 0, 8'hA0, 8'h7C, 8'h80);     // 50 << 1 = A0 (Nzc)
@@ -1861,7 +1904,7 @@ module OPCODE_tb();
 
     task TEST_ROL_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROL zpg,X [36]");
 
             `_TEST_ALU_RMW_ZPX(8'h36, 8'h40, 0, 8'h80, 8'h7C, 8'h80);     // c 40 << 1 = 80 (Nzc)
@@ -1873,7 +1916,7 @@ module OPCODE_tb();
 
     task TEST_LSR_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LSR zpg,X [56]");
 
             `_TEST_ALU_RMW_ZPX(8'h56, 8'h0A, 0, 8'h05, 8'h7C, 8'h00);     // 0A >> 1 = 05 (nzc)
@@ -1886,7 +1929,7 @@ module OPCODE_tb();
 
     task TEST_ROR_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROR zpg,X [76]");
 
             `_TEST_ALU_RMW_ZPX(8'h76, 8'h02, 0, 8'h01, 8'h7C, 8'h00);     // c 02 >> 1 = 01 (nzc)
@@ -1898,7 +1941,7 @@ module OPCODE_tb();
 
     task TEST_DEC_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("DEC zpg,X [D6]");
 
             `_TEST_ALU_RMW_ZPX(8'hD6, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
@@ -1909,7 +1952,7 @@ module OPCODE_tb();
 
     task TEST_INC_ZPX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("INC zpg,X [F6]");
 
             `_TEST_ALU_RMW_ZPX(8'hF6, 8'hFE, 0, 8'hFF, 8'h7D, 8'h80);     // FE + 1 = FF (Nz)
@@ -1920,7 +1963,7 @@ module OPCODE_tb();
 
     task TEST_ORA_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA (ind,X) [01]");
 
             `_TEST_ALU_INDX(8'h01, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -1934,7 +1977,7 @@ module OPCODE_tb();
 
     task TEST_AND_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND (ind,X) [21]");
 
             `_TEST_ALU_INDX(8'h21, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -1947,7 +1990,7 @@ module OPCODE_tb();
 
     task TEST_EOR_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR (ind,X) [41]");
 
             `_TEST_ALU_INDX(8'h41, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -1960,7 +2003,7 @@ module OPCODE_tb();
 
     task TEST_ADC_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC (ind,X) [61] (decimal)");
 
             `SET_FLAG_D(1);
@@ -1990,7 +2033,7 @@ module OPCODE_tb();
 
     task TEST_STA_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA (ind,X) [81]");
 
             `_TEST_STORE_INDX;
@@ -2004,7 +2047,7 @@ module OPCODE_tb();
 
     task TEST_LDA_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA (ind,X) [A1]");
 
             `_TEST_LOAD_INDX(8'h3F, 8'h00);  // nz
@@ -2015,7 +2058,7 @@ module OPCODE_tb();
 
     task TEST_CMP_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP (ind,X) [C1]");
 
             `_TEST_CMP_INDX(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -2031,7 +2074,7 @@ module OPCODE_tb();
 
     task TEST_SBC_INDX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC (ind,X) [E1] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2058,7 +2101,7 @@ module OPCODE_tb();
 
     task TEST_PHA();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("PHA [48]");
 
             `_TEST_PHA;
@@ -2070,7 +2113,7 @@ module OPCODE_tb();
 
     task TEST_PHP();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("PHP [08]");
 
             `_TEST_PHP(8'h02, 0, 0, 0, 0, 8'h30);
@@ -2094,7 +2137,7 @@ module OPCODE_tb();
 
     task TEST_PLA();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("PLA [68]");
 
             `_TEST_PULL(1, 8'h00, 8'h7D, 8'h02);
@@ -2105,7 +2148,7 @@ module OPCODE_tb();
 
     task TEST_PLP();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("PLP [28]");
 
             `_TEST_PULL(0, 8'h00, 8'h30, 8'h00);
@@ -2121,7 +2164,7 @@ module OPCODE_tb();
 
     task TEST_JMP_ABS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("JMP abs [4C]");
 
             `_TEST_JMP_ABS;
@@ -2139,7 +2182,7 @@ module OPCODE_tb();
 
     task TEST_JMP_IND();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("JMP ind [6C]");
 
             `_TEST_JMP_IND;
@@ -2157,7 +2200,7 @@ module OPCODE_tb();
 
     task TEST_BPL_BMI();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("BPL [10]");
 
             `LOAD_IMM(8'hA9, 8'h80);
@@ -2188,7 +2231,7 @@ module OPCODE_tb();
 
     task TEST_BVC_BVS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("BVC [50]");
 
             `SET_FLAG_V(1);
@@ -2219,7 +2262,7 @@ module OPCODE_tb();
 
     task TEST_BCC_BCS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("BCC [90]");
 
             `SET_FLAG_C(1);
@@ -2250,7 +2293,7 @@ module OPCODE_tb();
 
     task TEST_BNE_BEQ();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("BNE [D0]");
 
             `LOAD_IMM(8'hA9, 8'h00);
@@ -2281,7 +2324,7 @@ module OPCODE_tb();
 
     task TEST_ORA_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA ind,Y [11]");
 
             `_TEST_ALU_INDY5(8'h11, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -2302,7 +2345,7 @@ module OPCODE_tb();
 
     task TEST_AND_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND ind,Y [31]");
 
             `_TEST_ALU_INDY5(8'h31, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -2321,7 +2364,7 @@ module OPCODE_tb();
 
     task TEST_EOR_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR ind,Y [51]");
 
             `_TEST_ALU_INDY5(8'h51, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -2340,7 +2383,7 @@ module OPCODE_tb();
 
     task TEST_ADC_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC ind,Y [71] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2389,7 +2432,7 @@ module OPCODE_tb();
 
     task TEST_STA_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA ind,Y [91]");
 
             `_TEST_STORE_INDY5;
@@ -2408,7 +2451,7 @@ module OPCODE_tb();
 
     task TEST_LDA_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA ind,Y [B1]");
 
             `_TEST_LOAD_INDY5(8'h3F, 8'h00);  // nz
@@ -2423,7 +2466,7 @@ module OPCODE_tb();
 
     task TEST_CMP_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP ind,Y [D1]");
 
             `_TEST_CMP_INDY5(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -2448,7 +2491,7 @@ module OPCODE_tb();
 
     task TEST_SBC_INDY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC ind,Y [F1] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2491,7 +2534,7 @@ module OPCODE_tb();
 
     task TEST_ORA_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA abs,Y [19]");
 
             `_TEST_ALU_ABSY4(8'h19, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -2512,7 +2555,7 @@ module OPCODE_tb();
 
     task TEST_AND_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND abs,Y [39]");
 
             `_TEST_ALU_ABSY4(8'h39, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -2531,7 +2574,7 @@ module OPCODE_tb();
 
     task TEST_EOR_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR abs,Y [59]");
 
             `_TEST_ALU_ABSY4(8'h59, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -2550,7 +2593,7 @@ module OPCODE_tb();
 
     task TEST_ADC_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC abs,Y [79] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2599,7 +2642,7 @@ module OPCODE_tb();
 
     task TEST_STA_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA abs,Y [99]");
 
             `_TEST_STORE_ABSY4;
@@ -2618,7 +2661,7 @@ module OPCODE_tb();
 
     task TEST_LDA_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA abs,Y [B9]");
 
             `_TEST_LOAD_ABSY4(8'h3F, 8'h00);  // nz
@@ -2633,7 +2676,7 @@ module OPCODE_tb();
 
     task TEST_CMP_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP abs,Y [D9]");
 
             `_TEST_CMP_ABSY4(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -2658,7 +2701,7 @@ module OPCODE_tb();
 
     task TEST_SBC_ABSY();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC abs,Y [F9] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2701,7 +2744,7 @@ module OPCODE_tb();
 
     task TEST_ORA_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ORA abs,X [1D]");
 
             `_TEST_ALU_ABSX4(8'h1D, 8'h00, 8'hAA, 0, 8'hAA, 8'h7D, 8'h80);  // 00 | AA = AA (Nz)
@@ -2722,7 +2765,7 @@ module OPCODE_tb();
 
     task TEST_AND_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("AND abs,X [3D]");
 
             `_TEST_ALU_ABSX4(8'h3D, 8'hFF, 8'h55, 0, 8'h55, 8'h7D, 8'h00);  // FF & 55 = 55 (nz)
@@ -2741,7 +2784,7 @@ module OPCODE_tb();
 
     task TEST_EOR_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("EOR abs,X [5D]");
 
             `_TEST_ALU_ABSX4(8'h5D, 8'hFF, 8'h55, 0, 8'hAA, 8'h7D, 8'h80);  // FF ^ 55 = AA (Nz)
@@ -2760,7 +2803,7 @@ module OPCODE_tb();
 
     task TEST_ADC_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ADC abs,X [7D] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2809,7 +2852,7 @@ module OPCODE_tb();
 
     task TEST_STA_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("STA abs,X [9D]");
 
             `_TEST_STORE_ABSX4;
@@ -2828,7 +2871,7 @@ module OPCODE_tb();
 
     task TEST_LDx_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LDA abs,X [BD]");
 
             `_TEST_LOAD_ABSX4(8'hBD, 8'hA2, 8'h3F, 0, 8'h00);  // nz
@@ -2863,7 +2906,7 @@ module OPCODE_tb();
 
     task TEST_CMP_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("CMP abs,X [DD]");
 
             `_TEST_CMP_ABSX4(8'h42, 8'h62, 8'h80);    // 42 < 62 (Nzc)
@@ -2888,7 +2931,7 @@ module OPCODE_tb();
 
     task TEST_SBC_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("SBC abs,X [FD] (decimal)");
 
             `SET_FLAG_D(1)
@@ -2931,7 +2974,7 @@ module OPCODE_tb();
 
     task TEST_ASL_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ASL abs,X [1E]");
 
             `_TEST_ALU_RMW_ABSX6(8'h1E, 8'h50, 0, 8'hA0, 8'h7C, 8'h80);     // 50 << 1 = A0 (Nzc)
@@ -2950,7 +2993,7 @@ module OPCODE_tb();
 
     task TEST_ROL_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROL abs,X [3E]");
 
             `_TEST_ALU_RMW_ABSX6(8'h3E, 8'h40, 0, 8'h80, 8'h7C, 8'h80);     // c 40 << 1 = 80 (Nzc)
@@ -2967,7 +3010,7 @@ module OPCODE_tb();
 
     task TEST_LSR_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("LSR abs,X [5E]");
 
             `_TEST_ALU_RMW_ABSX6(8'h5E, 8'h0A, 0, 8'h05, 8'h7C, 8'h00);     // 0A >> 1 = 05 (nzc)
@@ -2986,7 +3029,7 @@ module OPCODE_tb();
 
     task TEST_ROR_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("ROR abs,X [7E]");
 
             `_TEST_ALU_RMW_ABSX6(8'h7E, 8'h02, 0, 8'h01, 8'h7C, 8'h00);     // c 02 >> 1 = 01 (nzc)
@@ -3003,7 +3046,7 @@ module OPCODE_tb();
 
     task TEST_DEC_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("DEC abs,X [DE]");
 
             `_TEST_ALU_RMW_ABSX6(8'hDE, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
@@ -3018,7 +3061,7 @@ module OPCODE_tb();
 
     task TEST_INC_ABSX();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("INC abs,X [FE]");
 
             `_TEST_ALU_RMW_ABSX6(8'hFE, 8'hFE, 0, 8'hFF, 8'h7D, 8'h80);     // FE + 1 = FF (Nz)
@@ -3033,7 +3076,7 @@ module OPCODE_tb();
 
     task TEST_JSR();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("JSR abs [20]");
 
             `_TEST_JSR;
@@ -3049,7 +3092,7 @@ module OPCODE_tb();
 
     task TEST_RTS();
         begin
-            RESET();
+            RESET_IF_ERROR();
             $display("RTS [60]");
 
             `_TEST_RTS;
@@ -3060,6 +3103,22 @@ module OPCODE_tb();
             `_TEST_RTS;
             `_TEST_RTS;
             `_TEST_RTS;
+        end
+    endtask
+
+    task TEST_BRK();
+        begin
+            RESET_IF_ERROR();
+            $display("BRK [00]");
+
+            `_TEST_BRK;
+            `_TEST_BRK;
+            `_TEST_BRK;
+            `_TEST_BRK;
+            `_TEST_BRK;
+            `_TEST_BRK;
+            `_TEST_BRK;
+            `_TEST_BRK;
         end
     endtask
 
@@ -3191,6 +3250,7 @@ module OPCODE_tb();
 
         TEST_JSR();
         TEST_RTS();
+        TEST_BRK();
 
 //        _TEST_LAS();
 //        _TEST_LAX();

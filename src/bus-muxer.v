@@ -3,7 +3,7 @@
 
 
 module UM6507_DB_MUXER(
-    output reg  [7:0] OUT,
+    output reg  [7:0] OUT = 8'hFF,
     input  wire [7:0] DB, PCL, PCH, SB_BUS, P, ACC,
     input  wire DL_DB, PCL_DB, PCH_DB, SB_DB, P_DB, AC_DB
 );
@@ -28,7 +28,7 @@ endmodule
 
 
 module UM6507_SB_MUXER(
-    output reg  [7:0] OUT,
+    output reg  [7:0] OUT = 8'hFF,
     input  wire [7:0] DB, PCH, ACC, S, X, Y, ALU,
     input  wire DL_DB, SB_DB, PCH_ADH, SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB
 );
@@ -57,11 +57,11 @@ endmodule
 module UM6507_ADH_MUXER(
     output wire [7:0] OUT,
     input  wire [7:0] DB_IN, PCH, SB_BUS,
-    input  wire DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, RESET    // PCH_ADH
+    input  wire DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, BRK_T5, BRK_TX
 );
 
     assign OUT =
-        RESET ? 0 : //8'hFF :
+        BRK_T5 | BRK_TX ? 8'hFF :
         DL_ADH ? DB_IN :
         SB_ADH & !PCH_ADH ? SB_BUS :
         ZERO_ADH ? 8'h00 :
@@ -74,11 +74,12 @@ endmodule
 module UM6507_ADL_MUXER(
     output wire [7:0] OUT,
     input  wire [7:0] DB_IN, PCL, S, ALU,
-    input  wire DL_ADL, S_ADL, ADD_ADL, RESET  // PCL_ADL
+    input  wire DL_ADL, S_ADL, ADD_ADL, BRK_T5, BRK_TX
 );
 
     assign OUT =
-        RESET ? 0 : //8'hFC :
+        BRK_T5 ? 8'hFC :
+        BRK_TX ? 8'hFD :
         DL_ADL ? DB_IN :
         S_ADL ? S :
         ADD_ADL ? ALU :

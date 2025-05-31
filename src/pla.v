@@ -6,11 +6,11 @@ module UM6507_PLA(
     output wire PRE_2CYCLES,
     output wire STACK, IMPL, CLV, IR5_D,
     output wire AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, IR5_I, ACR_C, RMW,
-    output wire JSR, EOI, PS_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
+    output wire JSR, EOI, PS_DB, WR, JMP, JRB, ADXY_T3, EOIC,
     output wire RTS, WREA, BR, ADXY2, PCH, ZPG, PCOUT, LSR, AC_DB,
     output wire PGX, PGCR, AND, SB_AC, SHFT, AC_SB,
     output wire ADC_SBC, SBC, ASRL, NOT_DB, RTS_I, SET_C, OR, ADD_0, DLDB, XOR,
-    output wire INC, NO_ABH, ADL_ADD, NO_ADL, STKOP, S_ADL,
+    output wire INC, NO_ABH, ADL_ADD, NO_ADL, BRK, STKOP, S_ADL,
     output wire SB_Y, S_SB, SB_X, TXS, X_SB,
     output wire Y_SB, STXY,
     input  wire [7:0] IR, DB_IN,
@@ -84,7 +84,7 @@ module UM6507_PLA(
     assign PS_DB = PHP_T2; // BRK_T4
 
     wire STAXY_TA   = !(                                              IR[5] |  IR[6] | !IR[7] | nTA);
-    assign nWR = !(STAXY_TA | TW | PHP_PHA_T2); // TM | BRK_T4
+    assign WR = STAXY_TA | TW | PHP_PHA_T2; // TM | BRK_T4
 
     assign JMP      = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] |  IR[7]);
 
@@ -187,17 +187,20 @@ module UM6507_PLA(
     assign INC = INC_TM | PLP_PLA | ADXY_T3_2 | INDY_T2 | INDY_T4 | INDX_T3;
 
     wire BRK_JSR_T4 = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |           IR[6] |  IR[7] | T[4]);
-    wire BRJP_T3    = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |           IR[7] | T[3]);
+    wire BRJP_T3    = !( IR[0] |  IR[1] |                    IR[4] |                    IR[7] | T[3]);
     wire BRJP_T2    = !( IR[0] |  IR[1] |  IR[2] |           IR[4] |                    IR[7] | T[2]);
     wire ZP_T2      = !(                            IR[3] |                                     T[2]);
     assign ADL_ADD = INDX_T3 | RTI_T4 | BRK_JSR_T4 | BRJP_T3 | BRJP_T2 | (ZP_T2 & T[0]);
-    assign NO_ADL = INDX_T5 | (JMP & !T[0]) | !T[3] | !T[4] | (RTS & !T[5]);    // RTI_T0
+    assign NO_ADL = INDX_T5 | (JMP & !T[0]) | !T[3] | !T[4] | (RTS & !T[5]) | (BRK_RTI & !T[0]);
     assign S_ADL = BRJP_T2 | (JSR & !T[0]);
 
     wire RTI_T5     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] | !IR[6] |  IR[7] | T[5]);
     wire PHP_PHA_T0 = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |           IR[7] | T[0]);
-    assign STKOP = RTI_T5 | PLP_PLA_T3 | (RTS & !T[4]) | PHP_PHA_T0 | (JSR & !T[0]); // BRK_T5
-    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4 | INDY_T3 | ((JSR | RTS) & (!T[3] | !T[4])); // WORKAROUND
+    assign BRK      = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] |  IR[6] |  IR[7]);
+    assign STKOP = RTI_T5 | PLP_PLA_T3 | (RTS & !T[4]) | PHP_PHA_T0 | (BRK & !T[5]) | (JSR & !T[0]);
+
+    wire BJR        = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |                    IR[7]);
+    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4 | INDY_T3 | (BJR & (!T[3] | !T[4]));
 
     // 23 - 9
     wire LDY_T0     = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);
@@ -236,39 +239,40 @@ endmodule
 
 
 module UM6507_LOGIC_PLA(
-    output wire RW, nTA, RMW, nWR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5, nDB_ADD,
+    output wire RW, nTA, RMW, WR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5, nDB_ADD,
     output wire ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, DAA, DSA, SB_S, SB_X, SB_Y, SB_AC, DL_DB, SB_DB, PCH_ADH,
     output wire SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB, P_DB, AC_DB, DL_ADL, S_ADL, ADD_ADL, DL_ADH, ZERO_ADH,
-    output wire ONE_ADH, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C,
+    output wire ONE_ADH, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, BRK_T5,
     input  wire [7:0] IR, DB_IN, P_OUT,
     input  wire [5:0] T,
-    input  wire nWR_DELAY, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RST
+    input  wire WR_DELAY, BRK_TX, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RST
 );
 
     wire PRE_2CYCLES, STACK, IMPL, CMP, DB_PS, BIT_T0, BIT_T1;
     wire JSR, EOI, JMP, JRB, ADXY_T3, EOIC, RTS, WREA, ADXY2, PCH, ZPG, SHFT, ADC_SBC;
-    wire SBC, ASRL, NOT_DB, RTS_I, SET_C, INC, NO_ABH, NO_ADL, STKOP, TXS, PGX, PGCR, ADD_0, DLDB, STXY;
+    wire SBC, ASRL, NOT_DB, RTS_I, SET_C, INC, NO_ABH, NO_ADL, BRK, STKOP, TXS, PGX, PGCR, ADD_0, DLDB, STXY;
     UM6507_PLA pla(
         PRE_2CYCLES,
         STACK, IMPL, CLV, IR5_D,
         AVR_V, CMP, DB_PS, BIT_T0, BIT_T1, nTA, IR5_C, IR5_I, ACR_C, RMW,
-        JSR, EOI, P_DB, nWR, JMP, JRB, ADXY_T3, EOIC,
+        JSR, EOI, P_DB, WR, JMP, JRB, ADXY_T3, EOIC,
         RTS, WREA, BR, ADXY2, PCH, ZPG, PCH_DB, LSR, AC_DB,
         PGX, PGCR, AND, SB_AC, SHFT, AC_SB,
         ADC_SBC, SBC, ASRL, NOT_DB, RTS_I, SET_C, OR, ADD_0, DLDB, XOR,
-        INC, NO_ABH, ADL_ADD, NO_ADL, STKOP, S_ADL,
+        INC, NO_ABH, ADL_ADD, NO_ADL, BRK, STKOP, S_ADL,
         SB_Y, S_SB, SB_X, TXS, X_SB,
         Y_SB, STXY,
         IR, DB_IN, T, TW, TW_DELAY);
 
-    assign RW = !(!nWR_DELAY | PCH_DB | PCL_DB);    // RDY
+    assign RW = RST | !(WR_DELAY | PCH_DB | PCL_DB);    // RDY
     assign JSR_T5 = JSR & T[5];
+    assign BRK_T5 = BRK & T[5];
     assign ADL_ABL = !(TM | TW | PGCR);
     assign ADH_ABH = !(TM | TW | NO_ABH | (!PXC & PGX & !BR));
-    assign DL_DB = nWR_DELAY & (TW | !((IMPL & !STACK) | !(T[0] | ADXY2)) | DLDB);
+    assign DL_DB = !WR_DELAY & (TW | !((IMPL & !STACK) | !(T[0] | ADXY2)) | DLDB | BRK_TX);
     assign SB_DB = SHFT | STXY | (JSR & T[2]) | CMP | (!AND & (SB_AC | SB_Y | SB_X | BIT_T1 | TW_DELAY)) | (BR & T[2]);
     assign nDB_ADD = NOT_DB | (BR & T[3] & !nBFW);
-    assign LAST_CYCLE = PRE_2CYCLES | EOI | (EOIC & !C_OUT) | (BR & T[3] & !T1S) | (!nTA & !RMW & !JMP) | TW;
+    assign LAST_CYCLE = PRE_2CYCLES | EOI | (EOIC & !C_OUT) | (BR & T[3] & !T1S) | (!nTA & !RMW & !JMP) | TW | BRK_TX;
     assign INC_PC = !RST & (T[1] | (T[2] & !IMPL) | ADXY_T3 | (RTS & T[0]));
     assign C_IN = INC | SET_C | (ASRL & P_OUT[0] & (T[0] | TW)) | (BR & T[3] & !nBFW) | (RTS_I & ADL_ADD);
     assign ADD_SB = T[1] | STKOP | TW_DELAY | PGX | JSR_T5;
@@ -284,11 +288,11 @@ module UM6507_LOGIC_PLA(
     assign DL_ADH = WREA | JRB;
     assign ZERO_ADH = ZPG;
     assign ONE_ADH = S_ADL;
-    assign ZERO_ADD = INC | ADD_0;
-    assign ADD_ADL = NO_ADL; // & !PGX; // [INCOMPLETE]
+    assign ZERO_ADD = INC | ADD_0 | BRK_TX;
+    assign ADD_ADL = NO_ADL; // & !PGX;
     assign SB_ADH = (BR & T[3]) | PGX;
     assign PCH_ADH = BR & T[3];
     assign ADL_PCL = T[0] | (BR & T[3]) | (RTS & T[5]);
-    assign ADH_PCH = T[0] | PCH; // INCOMPLETE
+    assign ADH_PCH = T[0] | PCH;
 
 endmodule

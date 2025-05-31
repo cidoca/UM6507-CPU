@@ -49,7 +49,7 @@ module CPU_TOP_tb();
     wire RW;
     reg  [7:0] DB;
     wire [15:0] ADDRESS, PC;
-    wire [7:0] DB_OUT, SB_BUS, ADL_BUS, ADH_BUS;
+    wire [7:0] IR, DB_OUT, SB_BUS, ADL_BUS, ADH_BUS;
     wire [7:0] ALU_OUT; //, DAA_OUT;
     wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
     wire [5:0] T;
@@ -67,7 +67,7 @@ module CPU_TOP_tb();
     UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST
         , PC
         , S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT
-        , SB_BUS, ADL_BUS, ADH_BUS
+        , IR, SB_BUS, ADL_BUS, ADH_BUS
         , ALU_OUT //DAA_OUT,
         , T
         , INC_PC, SB_DB
@@ -84,16 +84,65 @@ module CPU_TOP_tb();
 
     always @ (posedge CLK)
         if (RW)
-            DB <= mem[ADDRESS];
+            DB <= ADDRESS < 768 ? mem[ADDRESS] : 8'h00;
         else
             mem[ADDRESS] <= DB_OUT;
 
     initial begin
         $readmemh("loads.mem", mem);
 
-        DB = 0; RST = 1; CLK = 0; #3; RST = 0;
+        RST = 1; CLK = 1; #10; RST = 0;
 
-        #300
+        #200
+
+        $finish;
+    end
+
+endmodule
+
+
+module CPU_RESET_tb();
+    reg  RST, CLK;
+    wire RW;
+    reg  [7:0] DB;
+    wire [15:0] ADDRESS, PC;
+    wire [7:0] IR, DB_OUT, SB_BUS, ADL_BUS, ADH_BUS;
+    wire [7:0] ALU_OUT; //, DAA_OUT;
+    wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
+    wire [5:0] T;
+    wire INC_PC, SB_DB;
+    wire ADL_ADD, ADD_ADL;
+//    wire BTKN, nBFW;
+//    wire S_SB, SB_S, S_ADL;
+//    wire SB_Y, SB_X, Y_SB, X_SB;
+//    wire TA, TM, TW, RMW;
+    wire C_IN, C_OUT, PXC; //, HC_OUT, DAA, DSA;
+    wire ZERO_ADD;
+
+    UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST
+        , PC
+        , S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT
+        , IR, SB_BUS, ADL_BUS, ADH_BUS
+        , ALU_OUT //DAA_OUT,
+        , T
+        , INC_PC, SB_DB
+        , ADL_ADD, ADD_ADL
+//        , BTKN, nBFW
+//        , S_SB, SB_S, S_ADL
+//        , SB_Y, SB_X, Y_SB, X_SB
+//        , TA, TM, TW, RMW
+        , C_IN, C_OUT, PXC //, HC_OUT, DAA, DSA
+        , ZERO_ADD
+    );
+
+    always #5 CLK = ~CLK;
+
+    initial begin
+        DB = 8'hEA; CLK = 0; RST = 0; #82
+
+        RST = 1; #50; RST = 0;
+
+        #200
 
         $finish;
     end

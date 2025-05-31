@@ -11,7 +11,7 @@ module UM6507_TOP(
 
     , output wire [15:0] PC_DBG
     , output wire [7:0] S_OUT_DBG, X_OUT_DBG, Y_OUT_DBG, A_OUT_DBG, P_DBG
-    , output wire [7:0] SB_BUS_DBG, ADL_BUS_DBG, ADH_BUS_DBG
+    , output wire [7:0] IR_DBG, SB_BUS_DBG, ADL_BUS_DBG, ADH_BUS_DBG
     , output wire [7:0] ALU_OUT_DBG //, DAA_OUT_DBG
     , output wire [5:0] T_DBG
     , output wire INC_PC_DBG, SB_DB_DBG
@@ -29,11 +29,12 @@ module UM6507_TOP(
     assign DB_OUT = DB_BUS;
 
     wire [5:0] T;
-    wire TM, TW, TW_DELAY, nTA, RMW, nWR, nWR_DELAY, PCL_DB, PCH_DB, T1S, LAST_CYCLE;
-    UM6507_STATES t(T, TM, TW, TW_DELAY, nWR_DELAY, PCL_DB, nTA, RMW, nWR, PCH_DB, T1S, LAST_CYCLE, CLK, RST);
+    wire SYNC_RST, TM, TW, TW_DELAY, nTA, RMW, WR, BRK_TX, WR_DELAY, BRK_T5, PCL_DB, PCH_DB, T1S, LAST_CYCLE;
+    UM6507_STATES t(T, SYNC_RST, TM, TW, TW_DELAY, WR_DELAY, BRK_TX, PCL_DB, nTA, RMW, WR, BRK_T5, PCH_DB, T1S,
+        LAST_CYCLE, CLK, RST);
 
     wire [7:0] IR;
-    UM6507_REGISTER ir(IR, DB_IN, T[1], CLK);   // RDY
+    UM6507_FETCH_IR ir(IR, DB_IN, T[1], CLK, SYNC_RST);   // RDY
 
     wire [7:0] PCL_OUT, PCH_OUT;
     wire ADL_PCL, ADH_PCH, INC_PC;
@@ -75,21 +76,22 @@ module UM6507_TOP(
         AC_DB);
 
     wire DL_ADL, S_ADL, ADD_ADL;
-    UM6507_ADL_MUXER adlMux(ADL_BUS, DB_IN, PCL_OUT, S_OUT, ALU_OUT, DL_ADL, S_ADL, ADD_ADL, RST);
+    UM6507_ADL_MUXER adlMux(ADL_BUS, DB_IN, PCL_OUT, S_OUT, ALU_OUT, DL_ADL, S_ADL, ADD_ADL, BRK_T5, BRK_TX);
 
     wire DL_ADH, SB_ADH, ZERO_ADH, ONE_ADH;
-    UM6507_ADH_MUXER adhMux(ADH_BUS, DB_IN, PCH_OUT, SB_BUS, DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, RST);
+    UM6507_ADH_MUXER adhMux(ADH_BUS, DB_IN, PCH_OUT, SB_BUS, DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, BRK_T5,
+        BRK_TX);
 
-    UM6507_LOGIC_PLA lp(RW, nTA, RMW, nWR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5,
+    UM6507_LOGIC_PLA lp(RW, nTA, RMW, WR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5,
         nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, DAA, DSA, SB_S, SB_X, SB_Y, SB_AC, DL_DB, SB_DB, PCH_ADH,
         SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB, P_DB, AC_DB, DL_ADL, S_ADL, ADD_ADL, DL_ADH, ZERO_ADH, ONE_ADH, CLV,
-        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, IR, DB_IN, P_OUT, T, nWR_DELAY, TM, TW,
-        TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RST);
+        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, BRK_T5, IR, DB_IN, P_OUT, T, WR_DELAY,
+        BRK_TX, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, SYNC_RST);
 
     ////////////// DEBUG ///////////////
     assign PC_DBG = { PCH_OUT, PCL_OUT };
     assign S_OUT_DBG = S_OUT, X_OUT_DBG = X_OUT, Y_OUT_DBG = Y_OUT, A_OUT_DBG = A_OUT, P_DBG = P_OUT;
-    assign SB_BUS_DBG = SB_BUS, ADH_BUS_DBG = ADH_BUS, ADL_BUS_DBG = ADL_BUS;
+    assign IR_DBG = IR, SB_BUS_DBG = SB_BUS, ADH_BUS_DBG = ADH_BUS, ADL_BUS_DBG = ADL_BUS;
     assign ALU_OUT_DBG = ALU_OUT; //, DAA_OUT_DBG = DAA_OUT;
     assign T_DBG = T;
     assign INC_PC_DBG = INC_PC, SB_DB_DBG = SB_DB;
@@ -117,6 +119,19 @@ module UM6507_REGISTER(
 endmodule
 
 
+module UM6507_FETCH_IR(
+    output reg  [7:0] DOUT = 8'hEA,
+    input  wire [7:0] DIN,
+    input  wire LOAD, CLK, RST
+);
+
+    always @ (negedge CLK)
+        if (LOAD | RST)
+            DOUT <= !RST ? DIN : 0; // Force BRK on reset
+
+endmodule
+
+
 module UM6507_DECIMAL_ADJUST_ADDER(
     output wire [7:0] OUT,
     input  wire [7:0] IN,
@@ -135,13 +150,16 @@ endmodule
 
 module UM6507_STATES(
     output reg  [5:0] T = 0,
-    output reg  TM = 0, TW = 0, TW_DELAY = 0, RW = 1, PCL_DB = 0,
-    input  wire nTA, RMW, nWR, PCH_DB, T1S, LAST_CYCLE, CLK, RST
+    output reg  SYNC_RST = 0, TM = 0, TW = 0, TW_DELAY = 0, WR_DELAY = 0, BRK_TX = 0, PCL_DB = 0,
+    input  wire nTA, RMW, WR, BRK_T5, PCH_DB, T1S, LAST_CYCLE, CLK, RST
 );
 
     always @ (negedge CLK)
-        if (RST)
-            T <= 6'b000010;
+        SYNC_RST <= RST;
+
+    always @ (negedge CLK)
+        if (SYNC_RST)
+            T <= 6'b000100;
         else begin
             T[5:3] <= LAST_CYCLE | T1S | T[0] ? 3'b000 : T[4:2];
             T[2] <= T[1];
@@ -150,17 +168,19 @@ module UM6507_STATES(
         end
 
     always @ (negedge CLK)
-        if (RST) begin
-            RW <= 1;
+        if (SYNC_RST) begin
+            WR_DELAY <= 0;
             TM <= 0;
             TW <= 0;
             TW_DELAY <= 0;
+            BRK_TX <= 0;
             PCL_DB <= 0;
         end else begin
-            RW <= nWR;
+            WR_DELAY <= WR;
             TM <= RMW & !nTA;
             TW <= TM;
             TW_DELAY <= TW;
+            BRK_TX <= BRK_T5;
             PCL_DB <= PCH_DB;
         end
 
