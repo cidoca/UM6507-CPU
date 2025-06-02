@@ -242,10 +242,10 @@ module UM6507_LOGIC_PLA(
     output wire RW, nTA, RMW, WR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5, nDB_ADD,
     output wire ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, DAA, DSA, SB_S, SB_X, SB_Y, SB_AC, DL_DB, SB_DB, PCH_ADH,
     output wire SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB, P_DB, AC_DB, DL_ADL, S_ADL, ADD_ADL, DL_ADH, ZERO_ADH,
-    output wire ONE_ADH, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, BRK_T5,
+    output wire ONE_ADH, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, BRK_T5,
     input  wire [7:0] IR, DB_IN, P_OUT,
     input  wire [5:0] T,
-    input  wire WR_DELAY, BRK_TX, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RST
+    input  wire WR_DELAY, BRK_TX, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RDY, RST
 );
 
     wire PRE_2CYCLES, STACK, IMPL, CMP, DB_PS, BIT_T0, BIT_T1;
@@ -264,7 +264,7 @@ module UM6507_LOGIC_PLA(
         Y_SB, STXY,
         IR, DB_IN, T, TW, TW_DELAY);
 
-    assign RW = RST | !(WR_DELAY | PCH_DB | PCL_DB);    // RDY
+    assign RW = RST | !RDY | !(WR_DELAY | PCH_DB | PCL_DB);
     assign JSR_T5 = JSR & T[5];
     assign BRK_T5 = BRK & T[5];
     assign ADL_ABL = !(TM | TW | PGCR);
@@ -280,8 +280,7 @@ module UM6507_LOGIC_PLA(
     assign DB7_N = ACR_C | SB_AC | SB_X | SB_Y | BIT_T0 | DB_PS | TW_DELAY;
     assign DBZ_Z = ACR_C | SB_AC | SB_X | SB_Y | BIT_T1 | TW_DELAY;
     assign DB6_V = BIT_T0 | DB_PS;
-    assign DB_ZDI = DB_PS;  // RDY
-    assign DB0_C = DB_PS;   // Could use DB_ZDI
+    assign DB_ZDIC = DB_PS;
     assign DAA = P_OUT[3] & ADC_SBC & !SBC;
     assign DSA = P_OUT[3] & SBC;
     assign DL_ADL = ZPG;

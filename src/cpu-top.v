@@ -31,41 +31,41 @@ module UM6507_TOP(
     wire [5:0] T;
     wire SYNC_RST, TM, TW, TW_DELAY, nTA, RMW, WR, BRK_TX, WR_DELAY, BRK_T5, PCL_DB, PCH_DB, T1S, LAST_CYCLE;
     UM6507_STATES t(T, SYNC_RST, TM, TW, TW_DELAY, WR_DELAY, BRK_TX, PCL_DB, nTA, RMW, WR, BRK_T5, PCH_DB, T1S,
-        LAST_CYCLE, CLK, RST);
+        LAST_CYCLE, RDY, CLK, RST);
 
     wire [7:0] IR;
-    UM6507_FETCH_IR ir(IR, DB_IN, T[1], CLK, SYNC_RST);   // RDY
+    UM6507_FETCH_IR ir(IR, DB_IN, T[1], RDY, CLK, SYNC_RST);
 
     wire [7:0] PCL_OUT, PCH_OUT;
     wire ADL_PCL, ADH_PCH, INC_PC;
-    UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, CLK);
+    UM6507_PROGRAM_COUNTER pc(PCL_OUT, PCH_OUT, ADL_BUS, ADH_BUS, ADL_PCL, ADH_PCH, INC_PC, RDY, CLK);
 
     wire ADH_ABH, ADL_ABL;
-    UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, ADH_ABH, CLK);  // RDY
-    UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, ADL_ABL, CLK);   // RDY
+    UM6507_REGISTER abh(ADDRESS[15:8], ADH_BUS, ADH_ABH, RDY, CLK);
+    UM6507_REGISTER abl(ADDRESS[7:0], ADL_BUS, ADL_ABL, RDY, CLK);
 
     wire [7:0] ALU_OUT;
     wire DAA, DSA, V_OUT, HC_OUT, C_OUT, PXC, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN, AND, OR, XOR, LSR;
     UM6507_ALU alu(ALU_OUT, V_OUT, HC_OUT, C_OUT, PXC, DB_BUS, ADL_BUS, SB_BUS, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD,
-        AND, OR, XOR, LSR, C_IN, DAA, CLK);
+        AND, OR, XOR, LSR, C_IN, DAA, RDY, CLK);
 
     wire [7:0] DAA_OUT;
     UM6507_DECIMAL_ADJUST_ADDER daa(DAA_OUT, SB_BUS, DAA, DSA, C_OUT, HC_OUT);
 
     wire SB_S, SB_X, SB_Y, SB_AC;
     wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT;
-    UM6507_REGISTER rS(S_OUT, SB_BUS, SB_S, CLK);   // RDY
-    UM6507_REGISTER rX(X_OUT, SB_BUS, SB_X, CLK);
-    UM6507_REGISTER rY(Y_OUT, SB_BUS, SB_Y, CLK);
-    UM6507_REGISTER rA(A_OUT, DAA_OUT, SB_AC, CLK);
+    UM6507_REGISTER rS(S_OUT, SB_BUS, SB_S, 1, CLK);
+    UM6507_REGISTER rX(X_OUT, SB_BUS, SB_X, 1, CLK);
+    UM6507_REGISTER rY(Y_OUT, SB_BUS, SB_Y, 1, CLK);
+    UM6507_REGISTER rA(A_OUT, DAA_OUT, SB_AC, 1, CLK);
 
     wire [7:0] P_OUT;
-    wire DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C;
+    wire DB7_N, DB6_V, DB_ZDIC, DBZ_Z, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C;
     UM6507_FLAGS flags(P_OUT, DB_BUS, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, V_OUT, C_OUT, IR[5], DB7_N, DB6_V,
-        DB_ZDI, DBZ_Z, DB0_C, CLK);
+        DB_ZDIC, DBZ_Z, RDY, CLK);
 
     wire BR, nBFW, BTKN;
-    BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);    // NO RDY
+    BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);
 
     wire DL_DB, SB_DB, PCH_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB;
     UM6507_SB_MUXER sbMux(SB_BUS, DB_IN, PCH_OUT, A_OUT, S_OUT, X_OUT, Y_OUT, ALU_OUT, DL_DB, SB_DB, PCH_ADH, SB_ADH,
@@ -85,8 +85,8 @@ module UM6507_TOP(
     UM6507_LOGIC_PLA lp(RW, nTA, RMW, WR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5,
         nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, DAA, DSA, SB_S, SB_X, SB_Y, SB_AC, DL_DB, SB_DB, PCH_ADH,
         SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB, P_DB, AC_DB, DL_ADL, S_ADL, ADD_ADL, DL_ADH, ZERO_ADH, ONE_ADH, CLV,
-        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, BRK_T5, IR, DB_IN, P_OUT, T, WR_DELAY,
-        BRK_TX, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, SYNC_RST);
+        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, BRK_T5, IR, DB_IN, P_OUT, T, WR_DELAY, BRK_TX,
+        TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RDY, SYNC_RST);
 
     ////////////// DEBUG ///////////////
     assign PC_DBG = { PCH_OUT, PCL_OUT };
@@ -109,11 +109,11 @@ endmodule
 module UM6507_REGISTER(
     output reg  [7:0] DOUT = 0,
     input  wire [7:0] DIN,
-    input  wire LOAD, CLK
+    input  wire LOAD, RDY, CLK
 );
 
     always @ (negedge CLK)
-        if (LOAD)
+        if (RDY & LOAD)
             DOUT <= DIN;
 
 endmodule
@@ -122,11 +122,11 @@ endmodule
 module UM6507_FETCH_IR(
     output reg  [7:0] DOUT = 8'hEA,
     input  wire [7:0] DIN,
-    input  wire LOAD, CLK, RST
+    input  wire LOAD, RDY, CLK, RST
 );
 
     always @ (negedge CLK)
-        if (LOAD | RST)
+        if ((LOAD & RDY) | RST)
             DOUT <= !RST ? DIN : 0; // Force BRK on reset
 
 endmodule
@@ -151,7 +151,7 @@ endmodule
 module UM6507_STATES(
     output reg  [5:0] T = 0,
     output reg  SYNC_RST = 0, TM = 0, TW = 0, TW_DELAY = 0, WR_DELAY = 0, BRK_TX = 0, PCL_DB = 0,
-    input  wire nTA, RMW, WR, BRK_T5, PCH_DB, T1S, LAST_CYCLE, CLK, RST
+    input  wire nTA, RMW, WR, BRK_T5, PCH_DB, T1S, LAST_CYCLE, RDY, CLK, RST
 );
 
     always @ (negedge CLK)
@@ -160,7 +160,7 @@ module UM6507_STATES(
     always @ (negedge CLK)
         if (SYNC_RST)
             T <= 6'b000100;
-        else begin
+        else if (RDY) begin
             T[5:3] <= LAST_CYCLE | T1S | T[0] ? 3'b000 : T[4:2];
             T[2] <= T[1];
             T[1] <= T[0] | T1S;
@@ -175,7 +175,7 @@ module UM6507_STATES(
             TW_DELAY <= 0;
             BRK_TX <= 0;
             PCL_DB <= 0;
-        end else begin
+        end else if (RDY) begin
             WR_DELAY <= WR;
             TM <= RMW & !nTA;
             TW <= TM;
@@ -190,7 +190,7 @@ endmodule
 module UM6507_PROGRAM_COUNTER(
     output wire [7:0] PCL, PCH,
     input  wire [7:0] ADL, ADH,
-    input  wire ADL_PCL, ADH_PCH, INC, CLK
+    input  wire ADL_PCL, ADH_PCH, INC, RDY, CLK
 );
 
     reg [15:0] PC = 0;
@@ -199,14 +199,15 @@ module UM6507_PROGRAM_COUNTER(
     assign PCL = INC ? INC_PC[7:0] : PC[7:0];
     assign PCH = INC ? INC_PC[15:8] : PC[15:8];
 
-    always @ (negedge CLK) begin
-        if (INC)
-            PC <= INC_PC;
-        if (ADL_PCL)
-            PC[7:0] <= ADL;
-        if (ADH_PCH)
-            PC[15:8] <= ADH;
-    end
+    always @ (negedge CLK)
+        if (RDY) begin
+            if (INC)
+                PC <= INC_PC;
+            if (ADL_PCL)
+                PC[7:0] <= ADL;
+            if (ADH_PCH)
+                PC[15:8] <= ADH;
+        end
 
 endmodule
 
@@ -217,7 +218,7 @@ module UM6507_ALU(
     output reg  V_OUT = 0, HC_OUT = 0, C_OUT = 0, PXC = 0,
     input  wire [7:0] DB_BUS, ADL_BUS, SB_BUS,
     input  wire JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD,
-    input  wire AND, OR, XOR, LSR, C_IN, DAA, CLK
+    input  wire AND, OR, XOR, LSR, C_IN, DAA, RDY, CLK
 );
 
     wire [7:0] A_IN = ZERO_ADD ? 0 : SB_BUS;
@@ -227,18 +228,19 @@ module UM6507_ALU(
     wire HC = LOW_SUM[4] | (DAA && LOW_SUM >= 10);
     wire [4:0] HIGH_SUM = A_IN[7:4] + B_IN[7:4] + HC;
 
-    always @ (negedge CLK) begin
-        OUT <= AND ? A_IN & B_IN :
-               OR  ? A_IN | B_IN :
-               XOR ? A_IN ^ B_IN :
-               LSR ? { C_IN, A_IN[7:1] } :
-               { HIGH_SUM[3:0], LOW_SUM[3:0] };
+    always @ (negedge CLK)
+        if (RDY) begin
+            OUT <= AND ? A_IN & B_IN :
+                   OR  ? A_IN | B_IN :
+                   XOR ? A_IN ^ B_IN :
+                   LSR ? { C_IN, A_IN[7:1] } :
+                   { HIGH_SUM[3:0], LOW_SUM[3:0] };
 
-        V_OUT <= (A_IN[7] ~^ B_IN[7]) & (A_IN[7] ^ HIGH_SUM[3]);
-        HC_OUT <= DAA ? LOW_SUM >= 10 : LOW_SUM[4];
-        C_OUT <= LSR ? A_IN[0] : DAA ? (HIGH_SUM >= 10) : HIGH_SUM[4];
-        PXC <= C_OUT;
-    end
+            V_OUT <= (A_IN[7] ~^ B_IN[7]) & (A_IN[7] ^ HIGH_SUM[3]);
+            HC_OUT <= DAA ? LOW_SUM >= 10 : LOW_SUM[4];
+            C_OUT <= LSR ? A_IN[0] : DAA ? (HIGH_SUM >= 10) : HIGH_SUM[4];
+            PXC <= C_OUT;
+        end
 
 endmodule
 
@@ -246,27 +248,28 @@ endmodule
 module UM6507_FLAGS(
     output wire [7:0] OUT,
     input  wire [7:0] DB_BUS,
-    input  wire CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, AVR, ACR, IR5, DB7_N, DB6_V, DB_ZDI, DBZ_Z, DB0_C, CLK
+    input  wire CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, AVR, ACR, IR5, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, RDY, CLK
 );
 
     reg N = 0, V = 0, D = 0, I = 0, Z = 0, C = 0;
 
     assign OUT = { N, V, 2'b11, D, I, Z, C };
 
-    always @ (negedge CLK) begin
-        if (DB7_N)
-            N <= DB_BUS[7];
-        if (CLV | AVR_V | DB6_V)
-            V <= ~(CLV | (AVR_V & !AVR) | (DB6_V & !DB_BUS[6]));
-        if (IR5_D | DB_ZDI)
-            D <= ~((IR5_D & !IR5) | (DB_ZDI & !DB_BUS[3]));
-        if (IR5_I | DB_ZDI)
-            I <= ~((IR5_I & !IR5) | (DB_ZDI & !DB_BUS[2]));
-        if (DBZ_Z | DB_ZDI)
-            Z <= ~((DBZ_Z & (DB_BUS != 8'h00)) | (DB_ZDI & !DB_BUS[1]));
-        if (IR5_C | ACR_C | DB0_C)
-            C <= ~((IR5_C & !IR5) | (ACR_C & !ACR) | (DB0_C & !DB_BUS[0]));
-    end
+    always @ (negedge CLK)
+        if (RDY) begin
+            if (DB7_N)
+                N <= DB_BUS[7];
+            if (CLV | AVR_V | DB6_V)
+                V <= ~(CLV | (AVR_V & !AVR) | (DB6_V & !DB_BUS[6]));
+            if (IR5_D | DB_ZDIC)
+                D <= ~((IR5_D & !IR5) | (DB_ZDIC & !DB_BUS[3]));
+            if (IR5_I | DB_ZDIC)
+                I <= ~((IR5_I & !IR5) | (DB_ZDIC & !DB_BUS[2]));
+            if (DBZ_Z | DB_ZDIC)
+                Z <= ~((DBZ_Z & (DB_BUS != 8'h00)) | (DB_ZDIC & !DB_BUS[1]));
+            if (IR5_C | ACR_C | DB_ZDIC)
+                C <= ~((IR5_C & !IR5) | (ACR_C & !ACR) | (DB_ZDIC & !DB_BUS[0]));
+        end
 
 endmodule
 
