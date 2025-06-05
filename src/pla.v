@@ -49,9 +49,9 @@ module UM6507_PLA(
     assign AVR_V = ADC_SBC_T1;
     assign CMP = CPXY_ZP_T1 | CPXY_AD_T1 | CMP_T1;
 
-    wire RTI_T4     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] | !IR[6] |  IR[7] | T[4]);
+    wire RTI        = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] | !IR[6] |  IR[7]);
     wire PLP_T0     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |  IR[6] |  IR[7] | T[0]);
-    assign DB_PS = RTI_T4 | PLP_T0;
+    assign DB_PS = (RTI & !T[4]) | PLP_T0;
 
     assign BIT_T0   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[0]);
     assign BIT_T1   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[1]);
@@ -190,17 +190,17 @@ module UM6507_PLA(
     wire BRJP_T3    = !( IR[0] |  IR[1] |                    IR[4] |                    IR[7] | T[3]);
     wire BRJP_T2    = !( IR[0] |  IR[1] |  IR[2] |           IR[4] |                    IR[7] | T[2]);
     wire ZP_T2      = !(                            IR[3] |                                     T[2]);
-    assign ADL_ADD = INDX_T3 | RTI_T4 | BRK_JSR_T4 | BRJP_T3 | BRJP_T2 | (ZP_T2 & T[0]);
-    assign NO_ADL = INDX_T5 | (JMP & !T[0]) | !T[3] | !T[4] | (RTS & !T[5]) | (BRK_RTI & !T[0]);
+    assign ADL_ADD = INDX_T3 | (RTI & !T[4]) | BRK_JSR_T4 | BRJP_T3 | BRJP_T2 | (ZP_T2 & T[0]);
+    assign NO_ADL = INDX_T5 | (JMP & !T[0]) | !T[3] | !T[4] | ((RTS | RTI) & !T[5]) | (BRK_RTI & !T[0]);
     assign S_ADL = BRJP_T2 | (JSR & !T[0]);
 
-    wire RTI_T5     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] | !IR[6] |  IR[7] | T[5]);
     wire PHP_PHA_T0 = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |           IR[7] | T[0]);
     assign BRK      = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] |  IR[6] |  IR[7]);
-    assign STKOP = RTI_T5 | PLP_PLA_T3 | (RTS & !T[4]) | PHP_PHA_T0 | (BRK & !T[5]) | (JSR & !T[0]);
+    assign STKOP = PLP_PLA_T3 | (RTS & !T[4]) | PHP_PHA_T0 | (BRK_RTI & !T[5]) | (JSR & !T[0]);
 
     wire BJR        = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |                    IR[7]);
-    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4 | INDY_T3 | (BJR & (!T[3] | !T[4]));
+    assign NO_ABH = ZPDXY_T3 | INDX_T3 | INDX_T4 | PLP_PLA_T3 | JMP_T4 | INDY_T3 | (BJR & (!T[3] | !T[4])) |
+        (RTI & !T[5]);
 
     // 23 - 9
     wire LDY_T0     = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);

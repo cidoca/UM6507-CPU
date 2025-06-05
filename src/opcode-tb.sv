@@ -611,6 +611,28 @@
     LAST_ADDR = LAST_ADDR + 1; ADDR8 = ADDR8 - 1; \
     `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
+`define _TEST_RTI() \
+    ADDR8 = $random; VALUE = $random; LOW_ADDR = $random; HIGH_ADDR = $random; \
+    `LOAD_SP(ADDR8); \
+    DB = 8'h40; CLK = 1; #5; CLK = 0; #5; /* RTI */ \
+    `SAVE_CURRENT_STATE \
+    CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 + 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    DB = VALUE; CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 + 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    ADDR8 = ADDR8 + 1; \
+    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
+    LAST_ADDR = { HIGH_ADDR, LOW_ADDR }; \
+    `TEST_ADDRESS(LAST_ADDR) \
+    LAST_ADDR = LAST_ADDR + 1; \
+    `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, (LAST_P & 8'h30) | (VALUE & 8'hCF))
+
 `define _TEST_RTS() \
     ADDR8 = $random; LOW_ADDR = $random; HIGH_ADDR = $random; \
     `LOAD_SP(ADDR8); \
@@ -3090,6 +3112,22 @@ module OPCODE_tb();
         end
     endtask
 
+    task TEST_RTI();
+        begin
+            RESET_IF_ERROR();
+            $display("RTI [40]");
+
+            `_TEST_RTI;
+            `_TEST_RTI;
+            `_TEST_RTI;
+            `_TEST_RTI;
+            `_TEST_RTI;
+            `_TEST_RTI;
+            `_TEST_RTI;
+            `_TEST_RTI;
+        end
+    endtask
+
     task TEST_RTS();
         begin
             RESET_IF_ERROR();
@@ -3248,9 +3286,10 @@ module OPCODE_tb();
         TEST_DEC_ABSX();
         TEST_INC_ABSX();
 
-        TEST_JSR();
-        TEST_RTS();
         TEST_BRK();
+        TEST_JSR();
+        TEST_RTI();
+        TEST_RTS();
 
 //        _TEST_LAS();
 //        _TEST_LAX();
