@@ -9,19 +9,19 @@ module UM6507_TOP(
     input  wire [7:0] DB_IN,
     input  wire RDY, CLK, RST
 
-    , output wire [15:0] PC_DBG
-    , output wire [7:0] S_OUT_DBG, X_OUT_DBG, Y_OUT_DBG, A_OUT_DBG, P_DBG
-    , output wire [7:0] IR_DBG, SB_BUS_DBG, ADL_BUS_DBG, ADH_BUS_DBG
-    , output wire [7:0] ALU_OUT_DBG //, DAA_OUT_DBG
-    , output wire [5:0] T_DBG
-    , output wire INC_PC_DBG, SB_DB_DBG
-    , output wire ADL_ADD_DBG, ADD_ADL_DBG
-//    , output wire BTKN_DBG, nBFW_DBG
-//    , output wire S_SB_DBG, SB_S_DBG, S_ADL_DBG
-//    , output wire SB_Y_DBG, SB_X_DBG, Y_SB_DBG, X_SB_DBG
-//    , output wire TA_DBG, TM_DBG, TW_DBG, RMW_DBG
-    , output wire C_IN_DBG, C_OUT_DBG, PXC_DBG //, HC_OUT_DBG, DAA_DBG, DSA_DBG
-    , output wire ZERO_ADD_DBG
+//    , output wire [15:0] PC_DBG
+//    , output wire [7:0] S_OUT_DBG, X_OUT_DBG, Y_OUT_DBG, A_OUT_DBG, P_DBG
+//    , output wire [7:0] IR_DBG, SB_BUS_DBG, ADL_BUS_DBG, ADH_BUS_DBG
+//    , output wire [7:0] ALU_OUT_DBG //, DAA_OUT_DBG
+//    , output wire [5:0] T_DBG
+//    , output wire INC_PC_DBG, SB_DB_DBG
+//    , output wire ADL_ADD_DBG, ADD_ADL_DBG
+////    , output wire BTKN_DBG, nBFW_DBG
+////    , output wire S_SB_DBG, SB_S_DBG, S_ADL_DBG
+////    , output wire SB_Y_DBG, SB_X_DBG, Y_SB_DBG, X_SB_DBG
+////    , output wire TA_DBG, TM_DBG, TW_DBG, RMW_DBG
+//    , output wire C_IN_DBG, C_OUT_DBG, PXC_DBG //, HC_OUT_DBG, DAA_DBG, DSA_DBG
+//    , output wire ZERO_ADD_DBG
 );
 
     wire [7:0] DB_BUS, SB_BUS, ADH_BUS, ADL_BUS;
@@ -29,12 +29,12 @@ module UM6507_TOP(
     assign DB_OUT = DB_BUS;
 
     wire [5:0] T;
-    wire SYNC_RST, TM, TW, TW_DELAY, nTA, RMW, WR, BRK_TX, WR_DELAY, BRK_T5, PCL_DB, PCH_DB, T1S, LAST_CYCLE;
-    UM6507_STATES t(T, SYNC_RST, TM, TW, TW_DELAY, WR_DELAY, BRK_TX, PCL_DB, nTA, RMW, WR, BRK_T5, PCH_DB, T1S,
+    wire BRK_RST, TM, TW, TW_DELAY, nTA, RMW, WR, BRK_T6, WR_DELAY, BRK_T5, PCL_DB, PCH_DB, T1S, LAST_CYCLE;
+    UM6507_STATES t(T, BRK_RST, TM, TW, TW_DELAY, WR_DELAY, BRK_T6, PCL_DB, nTA, RMW, WR, BRK_T5, PCH_DB, T1S,
         LAST_CYCLE, RDY, CLK, RST);
 
     wire [7:0] IR;
-    UM6507_FETCH_IR ir(IR, DB_IN, T[1], RDY, CLK, SYNC_RST);
+    UM6507_FETCH_IR ir(IR, DB_IN, T[1], RDY, CLK, BRK_RST);
 
     wire [7:0] PCL_OUT, PCH_OUT;
     wire ADL_PCL, ADH_PCH, INC_PC;
@@ -62,7 +62,7 @@ module UM6507_TOP(
     wire [7:0] P_OUT;
     wire DB7_N, DB6_V, DB_ZDIC, DBZ_Z, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C;
     UM6507_FLAGS flags(P_OUT, DB_BUS, CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, V_OUT, C_OUT, IR[5], DB7_N, DB6_V,
-        DB_ZDIC, DBZ_Z, RDY, CLK);
+        DB_ZDIC, DBZ_Z, BRK_T6, RDY, CLK);
 
     wire BR, nBFW, BTKN;
     BRANCH_CONTROL bc(nBFW, BTKN, T1S, T, DB_IN, IR, P_OUT, C_OUT, BR, CLK);
@@ -76,32 +76,32 @@ module UM6507_TOP(
         AC_DB);
 
     wire DL_ADL, S_ADL, ADD_ADL;
-    UM6507_ADL_MUXER adlMux(ADL_BUS, DB_IN, PCL_OUT, S_OUT, ALU_OUT, DL_ADL, S_ADL, ADD_ADL, BRK_T5, BRK_TX);
+    UM6507_ADL_MUXER adlMux(ADL_BUS, DB_IN, PCL_OUT, S_OUT, ALU_OUT, DL_ADL, S_ADL, ADD_ADL, BRK_T5, BRK_T6, BRK_RST);
 
     wire DL_ADH, SB_ADH, ZERO_ADH, ONE_ADH;
     UM6507_ADH_MUXER adhMux(ADH_BUS, DB_IN, PCH_OUT, SB_BUS, DL_ADH, SB_ADH, PCH_ADH, ZERO_ADH, ONE_ADH, BRK_T5,
-        BRK_TX);
+        BRK_T6);
 
     UM6507_LOGIC_PLA lp(RW, nTA, RMW, WR, PCH_DB, LAST_CYCLE, BR, ADL_PCL, ADH_PCH, INC_PC, ADH_ABH, ADL_ABL, JSR_T5,
         nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, DAA, DSA, SB_S, SB_X, SB_Y, SB_AC, DL_DB, SB_DB, PCH_ADH,
         SB_ADH, S_SB, X_SB, Y_SB, ADD_SB, AC_SB, P_DB, AC_DB, DL_ADL, S_ADL, ADD_ADL, DL_ADH, ZERO_ADH, ONE_ADH, CLV,
-        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, BRK_T5, IR, DB_IN, P_OUT, T, WR_DELAY, BRK_TX,
-        TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RDY, SYNC_RST);
+        AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, BRK_T5, IR, DB_IN, P_OUT, T, WR_DELAY,
+        BRK_T6, TM, TW, TW_DELAY, C_OUT, PXC, nBFW, T1S, PCL_DB, RDY, BRK_RST);
 
     ////////////// DEBUG ///////////////
-    assign PC_DBG = { PCH_OUT, PCL_OUT };
-    assign S_OUT_DBG = S_OUT, X_OUT_DBG = X_OUT, Y_OUT_DBG = Y_OUT, A_OUT_DBG = A_OUT, P_DBG = P_OUT;
-    assign IR_DBG = IR, SB_BUS_DBG = SB_BUS, ADH_BUS_DBG = ADH_BUS, ADL_BUS_DBG = ADL_BUS;
-    assign ALU_OUT_DBG = ALU_OUT; //, DAA_OUT_DBG = DAA_OUT;
-    assign T_DBG = T;
-    assign INC_PC_DBG = INC_PC, SB_DB_DBG = SB_DB;
-    assign ADL_ADD_DBG = ADL_ADD, ADD_ADL_DBG = ADD_ADL;
-//    assign BTKN_DBG = BTKN, nBFW_DBG = nBFW;
-//    assign S_SB_DBG = S_SB, SB_S_DBG = SB_S, S_ADL_DBG = S_ADL;
-//    assign SB_Y_DBG = SB_Y, SB_X_DBG = SB_X, Y_SB_DBG = Y_SB, X_SB_DBG = X_SB;
-//    assign TA_DBG = TA, TM_DBG = TM, TW_DBG = TW, RMW_DBG = RMW;
-    assign C_IN_DBG = C_IN, C_OUT_DBG = C_OUT, PXC_DBG = PXC; //, HC_OUT_DBG = HC_OUT, DAA_DBG = DAA, DSA_DBG = DSA;
-    assign ZERO_ADD_DBG = ZERO_ADD;
+//    assign PC_DBG = { PCH_OUT, PCL_OUT };
+//    assign S_OUT_DBG = S_OUT, X_OUT_DBG = X_OUT, Y_OUT_DBG = Y_OUT, A_OUT_DBG = A_OUT, P_DBG = P_OUT;
+//    assign IR_DBG = IR, SB_BUS_DBG = SB_BUS, ADH_BUS_DBG = ADH_BUS, ADL_BUS_DBG = ADL_BUS;
+//    assign ALU_OUT_DBG = ALU_OUT; //, DAA_OUT_DBG = DAA_OUT;
+//    assign T_DBG = T;
+//    assign INC_PC_DBG = INC_PC, SB_DB_DBG = SB_DB;
+//    assign ADL_ADD_DBG = ADL_ADD, ADD_ADL_DBG = ADD_ADL;
+////    assign BTKN_DBG = BTKN, nBFW_DBG = nBFW;
+////    assign S_SB_DBG = S_SB, SB_S_DBG = SB_S, S_ADL_DBG = S_ADL;
+////    assign SB_Y_DBG = SB_Y, SB_X_DBG = SB_X, Y_SB_DBG = Y_SB, X_SB_DBG = X_SB;
+////    assign TA_DBG = TA, TM_DBG = TM, TW_DBG = TW, RMW_DBG = RMW;
+//    assign C_IN_DBG = C_IN, C_OUT_DBG = C_OUT, PXC_DBG = PXC; //, HC_OUT_DBG = HC_OUT, DAA_DBG = DAA, DSA_DBG = DSA;
+//    assign ZERO_ADD_DBG = ZERO_ADD;
 
 endmodule
 
@@ -127,7 +127,7 @@ module UM6507_FETCH_IR(
 
     always @ (negedge CLK)
         if ((LOAD & RDY) | RST)
-            DOUT <= !RST ? DIN : 0; // Force BRK on reset
+            DOUT <= !RST ? DIN : 8'h00;     // Force BRK on reset
 
 endmodule
 
@@ -150,16 +150,23 @@ endmodule
 
 module UM6507_STATES(
     output reg  [5:0] T = 0,
-    output reg  SYNC_RST = 0, TM = 0, TW = 0, TW_DELAY = 0, WR_DELAY = 0, BRK_TX = 0, PCL_DB = 0,
+    output reg  BRK_RST = 0, TM = 0, TW = 0, TW_DELAY = 0, WR_DELAY = 0, BRK_T6 = 0, PCL_DB = 0,
     input  wire nTA, RMW, WR, BRK_T5, PCH_DB, T1S, LAST_CYCLE, RDY, CLK, RST
 );
 
-    always @ (negedge CLK)
+    reg SYNC_RST = 0;
+
+    always @ (negedge CLK) begin
         SYNC_RST <= RST;
+        if (SYNC_RST)
+            BRK_RST <= 1;
+        else if (BRK_T6)
+            BRK_RST <= 0;
+    end
 
     always @ (negedge CLK)
         if (SYNC_RST)
-            T <= 6'b000100;
+            T <= 6'b000010;
         else if (RDY) begin
             T[5:3] <= LAST_CYCLE | T1S | T[0] ? 3'b000 : T[4:2];
             T[2] <= T[1];
@@ -173,14 +180,14 @@ module UM6507_STATES(
             TM <= 0;
             TW <= 0;
             TW_DELAY <= 0;
-            BRK_TX <= 0;
+            BRK_T6 <= 0;
             PCL_DB <= 0;
         end else if (RDY) begin
             WR_DELAY <= WR;
             TM <= RMW & !nTA;
             TW <= TM;
             TW_DELAY <= TW;
-            BRK_TX <= BRK_T5;
+            BRK_T6 <= BRK_T5;
             PCL_DB <= PCH_DB;
         end
 
@@ -248,7 +255,7 @@ endmodule
 module UM6507_FLAGS(
     output wire [7:0] OUT,
     input  wire [7:0] DB_BUS,
-    input  wire CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, AVR, ACR, IR5, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, RDY, CLK
+    input  wire CLV, AVR_V, ACR_C, IR5_D, IR5_I, IR5_C, AVR, ACR, IR5, DB7_N, DB6_V, DB_ZDIC, DBZ_Z, BRK_T6, RDY, CLK
 );
 
     reg N = 0, V = 0, D = 0, I = 0, Z = 0, C = 0;
@@ -263,8 +270,8 @@ module UM6507_FLAGS(
                 V <= ~(CLV | (AVR_V & !AVR) | (DB6_V & !DB_BUS[6]));
             if (IR5_D | DB_ZDIC)
                 D <= ~((IR5_D & !IR5) | (DB_ZDIC & !DB_BUS[3]));
-            if (IR5_I | DB_ZDIC)
-                I <= ~((IR5_I & !IR5) | (DB_ZDIC & !DB_BUS[2]));
+            if (IR5_I | DB_ZDIC | BRK_T6)
+                I <= ~((IR5_I & !IR5) | (DB_ZDIC & !DB_BUS[2])) | BRK_T6;
             if (DBZ_Z | DB_ZDIC)
                 Z <= ~((DBZ_Z & (DB_BUS != 8'h00)) | (DB_ZDIC & !DB_BUS[1]));
             if (IR5_C | ACR_C | DB_ZDIC)

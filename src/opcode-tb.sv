@@ -659,23 +659,24 @@
     ADDR8 = S_OUT; \
     `SAVE_CURRENT_STATE \
     CLK = 1; #5; CLK = 0; #5; \
-    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    LAST_ADDR = LAST_ADDR + 1; \
+    `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[15:8]) \
     CLK = 1; #5; CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
-    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[7:0]) \
     CLK = 1; #5; CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
-    `TEST_ADDRESS({ 8'h01, ADDR8 }) \
+    `TEST_STORE({ 8'h01, ADDR8 }, LAST_P) \
     CLK = 1; #5; CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
-    `TEST_ADDRESS({ 16'hFFFC }) \
+    `TEST_ADDRESS({ 16'hFFFE }) \
     DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
-    `TEST_ADDRESS({ 16'hFFFD }) \
+    `TEST_ADDRESS({ 16'hFFFF }) \
     DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
     LAST_ADDR = { HIGH_ADDR, LOW_ADDR }; \
     `TEST_ADDRESS(LAST_ADDR) \
     LAST_ADDR = LAST_ADDR + 1; \
-    `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
+    `NOP_TEST(LAST_ADDR, LAST_A, LAST_X, LAST_Y, ADDR8, (LAST_P | 8'h04))
 
 
 module OPCODE_tb();
@@ -697,6 +698,7 @@ module OPCODE_tb();
                 CLK = 1; RST = 1; #5; CLK = 0; #5;
                 CLK = 1; #5; CLK = 0; #5;
                 CLK = 1; RST = 0; #5; CLK = 0; #5;
+                CLK = 1; #5; CLK = 0; #5;
                 CLK = 1; #5; CLK = 0; #5;
                 CLK = 1; #5; CLK = 0; #5;
                 CLK = 1; #5; CLK = 0; #5;
@@ -3153,6 +3155,7 @@ module OPCODE_tb();
             `_TEST_BRK;
             `_TEST_BRK;
             `_TEST_BRK;
+            `SET_FLAG_I(0);
             `_TEST_BRK;
             `_TEST_BRK;
             `_TEST_BRK;

@@ -84,16 +84,16 @@ module CPU_TOP_tb();
 
     always @ (posedge CLK)
         if (RW)
-            DB <= ADDRESS < 768 ? mem[ADDRESS] : 8'h00;
+            DB <= ADDRESS[15:8] == 8'h01 ? (ADDRESS[0] ? 8'hAA : 8'h55) : (ADDRESS < 16'hFFFC ? mem[ADDRESS[9:0]] : 8'h00);
         else
-            mem[ADDRESS] <= DB_OUT;
+            mem[ADDRESS[9:0]] <= DB_OUT;
 
     initial begin
         $readmemh("loads.mem", mem);
 
         RST = 1; CLK = 1; #10; RST = 0;
 
-        #200
+        #300
 
         $finish;
     end
