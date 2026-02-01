@@ -88,8 +88,8 @@ module UM6507_PLA(
 
     assign JMP      = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] |  IR[7]);
 
-    wire BRK_RTI    = !( IR[0] |  IR[1] |           IR[3] |  IR[4] |  IR[5] |           IR[7]);
-    assign JRB = (JMP | JSR | BRK_RTI) & !T[0];
+    wire BRK_RTI    = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] |  IR[5] |           IR[7]);
+    assign JRB = JMP | JSR | BRK_RTI;
 
     wire ADXY_T3_2  = !(                           !IR[3] | !IR[4] |                            T[3]);
     wire INDY_T4    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[4]);
@@ -283,7 +283,7 @@ module UM6507_LOGIC_PLA(
     assign DAA = P_OUT[3] & ADC_SBC & !SBC;
     assign DSA = P_OUT[3] & SBC;
     assign DL_ADL = ZPG;
-    assign DL_ADH = WREA | JRB;
+    assign DL_ADH = WREA | (JRB & T[0]);
     assign ZERO_ADH = ZPG;
     assign ONE_ADH = S_ADL;
     assign ZERO_ADD = INC | ADD_0 | BRK_T6;

@@ -101,7 +101,7 @@ def pla(i):
     STAXY_TA   = not (                                    I5 or  I6 or nI7)
     a(STAXY_TA, "STAXY_TA")
 
-    BRK_RTI_TX = not ( I0 or  I1 or         I3 or  I4 or  I5 or         I7)
+    BRK_RTI_TX = not ( I0 or  I1 or  I2 or  I3 or  I4 or  I5 or         I7)
     a(BRK_RTI_TX, "BRK_RTI_TX")
 
     _ADXY_T3   = not (                     nI3)
