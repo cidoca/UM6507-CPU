@@ -1,0 +1,166 @@
+`timescale 1ns / 1ps
+`default_nettype none
+
+
+module UM6507_PLA(
+    output wire PRE_2CYCLES,
+    output wire IMPL, CLV, IR5_D,
+    output wire AVR_V, CMP, BIT_T0, BIT_T1, TA, IR5_C, ACR_C, RMW,
+    output wire EOIC,
+    output wire BR3, ZPG, LSR,
+    output wire AND, SB_AC, SHFT,
+    output wire ADC_SBC, SBC, ASRL, NOT_DB, SET_C, OR, XOR,
+    output wire INC,
+    output wire SB_Y, S_SB, SB_X, TXS, X_SB,
+    output wire Y_SB,
+    input  wire [7:0] IR, DB_IN,
+    input  wire [5:0] T_IN,
+    input  wire TM, TW
+);
+
+    wire [5:0] T = ~T_IN;
+
+    // Predecode for 2 cyles
+    wire PD0 =  DB_IN[1] |  DB_IN[4] |  DB_IN[7];
+    wire PD1 = !DB_IN[0] & !DB_IN[2] &  DB_IN[3];
+    wire PD2 =  DB_IN[0] & !DB_IN[2] &  DB_IN[3] & !DB_IN[4];
+    wire PD3 = !DB_IN[0] & !DB_IN[2] & !DB_IN[3] & !DB_IN[4] & DB_IN[7];
+    assign PRE_2CYCLES = T_IN[1] & ((PD0 & PD1) | PD2 | PD3);
+
+    // 138 - 129
+    wire PH_L_T     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |                    IR[7]);
+    assign IMPL     = !( IR[0] |           IR[2] | !IR[3] |                                   | PH_L_T);
+
+    assign CLV      = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] | !IR[5] |  IR[6] | !IR[7]);
+
+    wire ADXY_T4    = !(                           !IR[3] | !IR[4] |                            T[4]);
+    wire IND_T5     = !(!IR[0] |           IR[2] |  IR[3] |                                     T[5]);
+    wire ZPD_T2     = !(                  !IR[2] |  IR[3] |  IR[4] |                            T[2]);
+    wire AD_T3      = !(                  !IR[2] | !IR[3] |  IR[4] |                            T[3]);
+
+    assign IR5_D    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |          !IR[6] | !IR[7] | T[0]);
+
+    // 128 - 112
+    wire CPXY_ZP_T1 = !( IR[0] |  IR[1] |           IR[3] |  IR[4] |          !IR[6] | !IR[7] | T[1]);
+    wire SHIFT_A_T1 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |                 |  IR[7] | T[1]);
+    wire CPXY_AD_T1 = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] | !IR[7] | T[1]);
+    wire CMP_T1     = !(!IR[0] |                                      IR[5] | !IR[6] | !IR[7] | T[1]);
+    wire ADC_SBC_T1 = !(!IR[0] |                                     !IR[5] | !IR[6]          | T[1]);
+    assign AVR_V = ADC_SBC_T1;
+    assign CMP = CPXY_ZP_T1 | CPXY_AD_T1 | CMP_T1;
+
+    assign BIT_T0   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[0]);
+    assign BIT_T1   = !( IR[0] |  IR[1] | !IR[2] |           IR[4] | !IR[5] |  IR[6] |  IR[7] | T[1]);
+
+    wire ZPDXY_T3   = !(                  !IR[2] |  IR[3] | !IR[4] |                            T[3]);
+    assign TA = !(ADXY_T4 | IND_T5 | ZPD_T2 | AD_T3 | ZPDXY_T3);
+
+    assign IR5_C    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |           IR[6] |  IR[7] | T[0]);
+
+    wire ASL_ROL_T  = !(         !IR[1] |                                      IR[6] |  IR[7]);
+    assign ACR_C = CPXY_ZP_T1 | SHIFT_A_T1 | CPXY_AD_T1 | CMP_T1 | ADC_SBC_T1 | (ASL_ROL_T & TW);
+
+    wire LR_DI_T    = !(         !IR[1] |                                     !IR[6]);
+    assign RMW = ASL_ROL_T | LR_DI_T;
+
+    // 111 - 94
+    wire ADXY_T3    = !(                           !IR[3] |                                     T[3]);
+    wire INDY_T4    = !(                   IR[2] |  IR[3] |                                     T[4]);
+    assign EOIC = ADXY_T3 | INDY_T4;
+
+    // 93 - 77
+    wire BR_T3      = !( IR[0] |  IR[1] |  IR[2] |  IR[3] | !IR[4] |                            T[3]);
+    assign BR3 = BR_T3;
+
+    wire GP1_T2     = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[2]);
+    wire ZPD_XY_T2  = !(                  !IR[2] |  IR[3] |                                     T[2]);
+    assign ZPG = GP1_T2 | ZPD_XY_T2;
+
+    wire LSR_ROR_TM = !(         !IR[1] |                                     !IR[6] |  IR[7] | TM);
+    wire LSRRORA_T0 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |          !IR[6] |  IR[7] | T[0]);
+    assign LSR = LSR_ROR_TM | LSRRORA_T0;
+
+    // 76 - 58
+    wire AND_T0     = !(!IR[0] |                                     !IR[5] |  IR[6] |  IR[7] | T[0]);
+    assign AND = AND_T0 | BIT_T0;
+
+    wire LDA_T0     = !(!IR[0] |                                     !IR[5] |  IR[6] | !IR[7] | T[0]);
+    wire PLA_T0     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] | !IR[6] |  IR[7] | T[0]);
+    wire TXA_T0     = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |  IR[6] | !IR[7] | T[0]);
+    wire ROLRORA_T1 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |                    IR[7] | T[1]);
+    wire AND_ORA_T1 = !(!IR[0] |                                                        IR[7] | T[1]);
+    wire TYA_T0     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] | !IR[4] |  IR[5] |  IR[6] | !IR[7] | T[0]);
+    assign SB_AC = LDA_T0 | PLA_T0 | TXA_T0 | ROLRORA_T1 | ADC_SBC_T1 | AND_ORA_T1 | TYA_T0;
+
+    wire A_R_L_R_T0 = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |                    IR[7] | T[0]);
+    wire ASL_ROL_TM = !(         !IR[1] |                                      IR[6] |  IR[7] | TM);
+    assign SHFT = A_R_L_R_T0 | ASL_ROL_TM;
+
+    // 56 - 32
+    wire ROL_ROR_T  = !(         !IR[1] |                            !IR[5] |           IR[7]);
+    wire ADC_SBC_T0 = !(!IR[0] |                                     !IR[5] | !IR[6]          | T[0]);
+    assign ADC_SBC = ADC_SBC_T0 | ADC_SBC_T1;
+    assign ASRL = ROL_ROR_T | ADC_SBC_T0;
+
+    wire SBC_T0     = !(!IR[0] |                                     !IR[5] | !IR[6] | !IR[7] | T[0]);
+    wire SBC_T1     = !(!IR[0] |                                     !IR[5] | !IR[6] | !IR[7] | T[1]);
+    assign SBC = SBC_T0 | SBC_T1;
+
+    wire JSR_T5     = !( IR[0] |  IR[1] |  IR[2] |  IR[3] |  IR[4] | !IR[5] |  IR[6] |  IR[7] | T[5]);
+    wire CMP_T0     = !(!IR[0] |                                      IR[5] | !IR[6] | !IR[7] | T[0]);
+    wire CP_INXY_T0 = !( IR[0] |  IR[1] |                    IR[4] |          !IR[6] | !IR[7] | T[0]);
+    assign NOT_DB = SBC_T0 | JSR_T5 | CMP_T0 | CP_INXY_T0;
+
+    wire JMP_T3     = !( IR[0] |  IR[1] | !IR[2] | !IR[3] |  IR[4] |          !IR[6] |  IR[7] | T[3]);
+    assign SET_C = CMP_T0 | CP_INXY_T0 | JMP_T3;
+
+    wire ORA_T0     = !(!IR[0] |                                      IR[5] |  IR[6] |  IR[7] | T[0]);
+    assign OR = ORA_T0;
+
+    wire INC_TM     = !(         !IR[1] |                            !IR[5] | !IR[6] | !IR[7] | TM);
+    wire PLP_PLA    = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] |           IR[7]);
+
+    wire EOR_T0     = !(!IR[0] |                                      IR[5] | !IR[6] |  IR[7] | T[0]);
+    assign XOR = EOR_T0;
+
+    // 31 - 24
+    wire ADXY_T3_2  = !(                           !IR[3] | !IR[4] |                            T[3]);
+    wire INDY_T2    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[2]);
+    wire INDY_T4_2  = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[4]);
+    wire INDX_T3    = !(!IR[0] |           IR[2] |  IR[3] |  IR[4] |                            T[3]);
+    assign INC = INC_TM | PLP_PLA | ADXY_T3_2 | INDY_T2 | INDY_T4_2 | INDX_T3;
+
+    // 23 - 9
+    wire LDY_T0     = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);
+    wire LDY2_T0    = !( IR[0] |  IR[1] | !IR[2] |                   !IR[5] |  IR[6] | !IR[7] | T[0]);
+    wire INY_DEY_T1 = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |          !IR[7] | T[1]);
+    assign SB_Y = LDY_T0 | LDY2_T0 | INY_DEY_T1;
+
+    wire TSX_T0     = !(         !IR[1] |  IR[2] | !IR[3] | !IR[4] | !IR[5] |  IR[6] | !IR[7] | T[0]);
+    assign S_SB = TSX_T0;
+
+    wire INX_T1     = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] | !IR[5] | !IR[6] | !IR[7] | T[1]);
+    wire DEX_T1     = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] | !IR[6] | !IR[7] | T[1]);
+    wire LDX_T0     = !(         !IR[1] |                            !IR[5] |  IR[6] | !IR[7] | T[0]);
+    assign SB_X = TSX_T0 | INX_T1 | DEX_T1 | LDX_T0;
+
+    wire TXS_T0     = !(         !IR[1] |  IR[2] | !IR[3] | !IR[4] |  IR[5] |  IR[6] | !IR[7] | T[0]);
+    assign TXS = TXS_T0;
+
+    wire STX_TA     = !(         !IR[1] |                             IR[5] |  IR[6] | !IR[7] | TA);
+    wire CPX_INX_T0 = !( IR[0] |  IR[1] |                    IR[4] | !IR[5] | !IR[6] | !IR[7] | T[0]);
+    wire DEX_T0     = !(         !IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] | !IR[6] | !IR[7] | T[0]);
+    wire INDX_T2    = !(!IR[0] |           IR[2] |  IR[3] |  IR[4] |                            T[2]);
+    wire ANYX_T2    = !(                  !IR[2] |          !IR[4] |                            T[2]);
+    wire LDX_STX    = !(         !IR[1] |                                      IR[6] | !IR[7]);
+    assign X_SB = TXS_T0 | STX_TA | CPX_INX_T0 | DEX_T0 | TXA_T0 | INDX_T2 | (ANYX_T2 & !LDX_STX);
+
+    // 7 - 2
+    wire CPY_INY_T0 = !( IR[0] |  IR[1] |                    IR[4] |  IR[5] | !IR[6] | !IR[7] | T[0]);
+    wire INY_DEY_T0 = !( IR[0] |  IR[1] |  IR[2] | !IR[3] |  IR[4] |  IR[5] |          !IR[7] | T[0]);
+    wire ADY_T2     = !(!IR[0] |           IR[2] | !IR[3] | !IR[4] |                            T[2]);
+    wire INDY_T3    = !(!IR[0] |           IR[2] |  IR[3] | !IR[4] |                            T[3]);
+    wire STY_TA     = !( IR[0] |  IR[1] | !IR[2] |                    IR[5] |  IR[6] | !IR[7] | TA);
+    assign Y_SB = CPY_INY_T0 | TYA_T0 | INY_DEY_T0 | ADY_T2 | INDY_T3 | STY_TA | (ANYX_T2 & LDX_STX);
+
+endmodule

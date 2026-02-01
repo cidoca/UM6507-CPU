@@ -1,0 +1,84 @@
+`timescale 1ns / 1ps
+`default_nettype none
+
+
+module UM6507_ALU_tb();
+    wire [7:0] OUT;
+    wire V_OUT, HC_OUT, C_OUT;
+    reg  [7:0] DB, ADL, SB;
+    reg  nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, CLK;
+
+    UM6507_ALU alu(OUT, V_OUT, HC_OUT, C_OUT, DB, ADL, SB, nDB_ADD, ADL_ADD, ZERO_ADD, AND, OR, XOR, LSR, C_IN, CLK);
+
+    task RESET();
+        begin
+            DB = 0; ADL = 0; SB = 0;
+            nDB_ADD = 0; ADL_ADD = 0; ZERO_ADD = 0; AND = 0; OR = 0; XOR = 0; LSR = 0; C_IN = 0; CLK = 1;
+        end
+    endtask
+
+    task TEST(input [7:0] R_OUT, input R_V, R_HC, R_C);
+        begin
+            #5 CLK = 0;
+            #5 if (OUT != R_OUT || V_OUT != R_V || HC_OUT != R_HC || C_OUT != R_C)
+                $display("FAILED: expected %X/%b/%b/%b result %X/%b/%b/%b",
+                    R_OUT, R_V, R_HC, R_C, OUT, V_OUT, HC_OUT, C_OUT);
+            CLK = 1;
+        end
+    endtask
+
+    task TEST_AND();
+        begin
+            $display("Testing AND");
+            RESET(); AND = 1;
+            DB = 8'h73; SB = 8'h73; TEST(8'h73, 0, 0, 0);
+            DB = 8'h55; SB = 8'hAA; TEST(8'h00, 0, 0, 0);
+            DB = 8'hFF; SB = 8'h55; TEST(8'h55, 0, 0, 0);
+        end
+    endtask
+
+    initial begin
+        TEST_AND();
+    end
+
+endmodule
+
+
+module CPU_TOP_tb();
+    reg  RST, CLK;
+    wire WR;
+    reg  [7:0] DB;
+    wire [15:0] ADDRESS, PC;
+    wire [7:0] DB_OUT, SB_BUS, ADH_BUS, ADL_BUS, ALU_OUT, DAA_OUT;
+    wire [7:0] S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT;
+    wire [5:0] T;
+    wire INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB;
+//    wire C_OUT, HC_OUT, DAA, DSA;
+
+    reg [7:0] mem [0:255];
+
+    UM6507_TOP cpu(WR, ADDRESS, DB_OUT, DB, 1, CLK, RST,
+        PC,
+        S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT,
+        SB_BUS, ADH_BUS, ADL_BUS, ALU_OUT, DAA_OUT,
+        T,
+        INC_PC, S_SB, SB_Y, SB_X, Y_SB, X_SB, SB_DB,
+//        C_OUT, HC_OUT, DAA, DSA
+    );
+
+    always #5 CLK = ~CLK;
+
+    always @ (posedge CLK)
+        DB <= mem[ADDRESS];
+
+    initial begin
+        $readmemh("../../../../mems/loads.mem", mem);
+
+        DB = 0; RST = 1; CLK = 0; #3; RST = 0;
+
+        #200
+
+        $finish;
+    end
+
+endmodule
