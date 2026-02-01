@@ -1,3 +1,22 @@
+/*
+  UM6507-CPU, A very light version of 6507 CPU in Verilog
+  Copyright (C) 2025-2026 Cidorvan Leite
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see [http://www.gnu.org/licenses/].
+*/
+
+
 `timescale 1ns / 1ps
 `default_nettype none
 
@@ -9,19 +28,20 @@ module UM6507_TOP(
     input  wire [7:0] DB_IN,
     input  wire RDY, CLK, RST
 
+    ////////////// DEBUG ///////////////
 //    , output wire [15:0] PC_DBG
 //    , output wire [7:0] S_OUT_DBG, X_OUT_DBG, Y_OUT_DBG, A_OUT_DBG, P_DBG
 //    , output wire [7:0] IR_DBG, SB_BUS_DBG, ADL_BUS_DBG, ADH_BUS_DBG
 //    , output wire [7:0] ALU_OUT_DBG //, DAA_OUT_DBG
 //    , output wire [5:0] T_DBG
 //    , output wire INC_PC_DBG, SB_DB_DBG
-//    , output wire ADL_ADD_DBG, ADD_ADL_DBG
+//    , output wire ADL_ADD_DBG, ADD_ADL_DBG, DL_ADH_DBG, DL_ADL_DBG
 ////    , output wire BTKN_DBG, nBFW_DBG
 ////    , output wire S_SB_DBG, SB_S_DBG, S_ADL_DBG
 ////    , output wire SB_Y_DBG, SB_X_DBG, Y_SB_DBG, X_SB_DBG
 ////    , output wire TA_DBG, TM_DBG, TW_DBG, RMW_DBG
 //    , output wire C_IN_DBG, C_OUT_DBG, PXC_DBG //, HC_OUT_DBG, DAA_DBG, DSA_DBG
-//    , output wire ZERO_ADD_DBG
+//    , output wire ZERO_ADD_DBG, ZERO_ADH_DBG
 );
 
     wire [7:0] DB_BUS, SB_BUS, ADH_BUS, ADL_BUS;
@@ -95,13 +115,13 @@ module UM6507_TOP(
 //    assign ALU_OUT_DBG = ALU_OUT; //, DAA_OUT_DBG = DAA_OUT;
 //    assign T_DBG = T;
 //    assign INC_PC_DBG = INC_PC, SB_DB_DBG = SB_DB;
-//    assign ADL_ADD_DBG = ADL_ADD, ADD_ADL_DBG = ADD_ADL;
+//    assign ADL_ADD_DBG = ADL_ADD, ADD_ADL_DBG = ADD_ADL, DL_ADH_DBG = DL_ADH, DL_ADL_DBG = DL_ADL;
 ////    assign BTKN_DBG = BTKN, nBFW_DBG = nBFW;
 ////    assign S_SB_DBG = S_SB, SB_S_DBG = SB_S, S_ADL_DBG = S_ADL;
 ////    assign SB_Y_DBG = SB_Y, SB_X_DBG = SB_X, Y_SB_DBG = Y_SB, X_SB_DBG = X_SB;
 ////    assign TA_DBG = TA, TM_DBG = TM, TW_DBG = TW, RMW_DBG = RMW;
 //    assign C_IN_DBG = C_IN, C_OUT_DBG = C_OUT, PXC_DBG = PXC; //, HC_OUT_DBG = HC_OUT, DAA_DBG = DAA, DSA_DBG = DSA;
-//    assign ZERO_ADD_DBG = ZERO_ADD;
+//    assign ZERO_ADD_DBG = ZERO_ADD, ZERO_ADH_DBG = ZERO_ADH;
 
 endmodule
 
