@@ -125,12 +125,13 @@
     `NOP_TEST(LAST_ADDR + 2, RESULT, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_STORE_ZPG(STORE_OPCODE, LOAD_OPCODE) \
-    LOW_ADDR = $random; VALUE = $random; \
+    LOW_ADDR = $random; VALUE = $random; VALUE2 = $random; \
     `LOAD_IMM(LOAD_OPCODE, VALUE) /* LDx # */ \
+    if ((STORE_OPCODE) == 8'h87) begin `LOAD_IMM(8'hA2, VALUE2) end /* LDX # */ \
     DB = (STORE_OPCODE); CLK = 1; #5; CLK = 0; #5; /* STx zpg */ \
     `SAVE_CURRENT_STATE \
     DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
-    `TEST_STORE({ 8'h00, LOW_ADDR }, VALUE) \
+    `TEST_STORE({ 8'h00, LOW_ADDR }, (STORE_OPCODE) == 8'h87 ? VALUE & VALUE2 : VALUE) \
     CLK = 1; #5; CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
@@ -182,13 +183,14 @@
     `NOP_TEST(LAST_ADDR + 3, RESULT, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_STORE_ABS(STORE_OPCODE, LOAD_OPCODE) \
-    LOW_ADDR = $random; HIGH_ADDR = $random; VALUE = $random; \
+    LOW_ADDR = $random; HIGH_ADDR = $random; VALUE = $random; VALUE2 = $random; \
     `LOAD_IMM(LOAD_OPCODE, VALUE) /* LDx # */ \
+    if ((STORE_OPCODE) == 8'h8F) begin `LOAD_IMM(8'hA2, VALUE2) end \
     DB = (STORE_OPCODE); CLK = 1; #5; CLK = 0; #5; /* STx abs */ \
     `SAVE_CURRENT_STATE \
     DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
     DB = (HIGH_ADDR); CLK = 1; #5; CLK = 0; #5; \
-    `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, VALUE) \
+    `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, (STORE_OPCODE) == 8'h8F ? VALUE & VALUE2 : VALUE) \
     CLK = 1; #5; CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
@@ -246,16 +248,17 @@
     `NOP_TEST(LAST_ADDR + 2, RESULT, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_STORE_ZPX(STORE_OPCODE, LOAD_OPCODE, LOAD_OPCODE2) \
-    LOW_ADDR = $random; REG_XY = $random; VALUE = $random; \
+    LOW_ADDR = $random; REG_XY = $random; VALUE = $random; VALUE2 = $random; \
     LOW_ADDR_TMP = LOW_ADDR + REG_XY; \
     `LOAD_IMM(LOAD_OPCODE, VALUE) /* LDx # */ \
+    if ((STORE_OPCODE) == 8'h97) begin `LOAD_IMM(8'hA2, VALUE2) end /* LDX # */ \
     `LOAD_IMM(LOAD_OPCODE2, REG_XY) /* LDx # */ \
     DB = (STORE_OPCODE); CLK = 1; #5; CLK = 0; #5; /* STx zpg */ \
     `SAVE_CURRENT_STATE \
     DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ 8'h00, LOW_ADDR }) \
     CLK = 1; #5; CLK = 0; #5; \
-    `TEST_STORE({ 8'h00, LOW_ADDR_TMP }, VALUE) \
+    `TEST_STORE({ 8'h00, LOW_ADDR_TMP }, (STORE_OPCODE) == 8'h97 ? VALUE & VALUE2 : VALUE) \
     CLK = 1; #5; CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
@@ -316,12 +319,12 @@
     `NOP_TEST(LAST_ADDR + 2, RESULT, (OPCODE) == 8'hA3 ? RESULT : LAST_X, LAST_Y, LAST_S, \
         (LAST_P & (FLAG_MASK)) | (FLAG))
 
-`define _TEST_STORE_INDX() \
+`define _TEST_STORE_INDX(OPCODE) \
     ADDR8 = $random; LOW_ADDR = $random; HIGH_ADDR = $random; REG_XY = $random; VALUE = $random; \
     LOW_ADDR_TMP = LOW_ADDR + REG_XY; \
     `LOAD_IMM(8'hA9, VALUE) /* LDA # */ \
     `LOAD_IMM(8'hA2, REG_XY) /* LDX # */ \
-    DB = 8'h81; CLK = 1; #5; CLK = 0; #5; /* STA (ind,X) */ \
+    DB = (OPCODE); CLK = 1; #5; CLK = 0; #5; /* STA/SAX (ind,X) */ \
     `SAVE_CURRENT_STATE \
     DB = (ADDR8); CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ 8'h00, ADDR8 }) \
@@ -332,7 +335,7 @@
     LOW_ADDR_TMP = ADDR8 + REG_XY + 1; \
     `TEST_ADDRESS({ 8'h00, LOW_ADDR_TMP }) \
     DB = (HIGH_ADDR); CLK = 1; #5; CLK = 0; #5; \
-    `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, VALUE) \
+    `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, (OPCODE) == 8'h83 ? VALUE & REG_XY : VALUE) \
     CLK = 1; #5; CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
@@ -714,7 +717,7 @@ module OPCODE_tb();
     reg  [15:0] LAST_ADDR = 0;
     reg  [7:0] LAST_A = 0, LAST_X = 0, LAST_Y = 0, LAST_S = 0, LAST_P = 0, LOW_ADDR_TMP = 0;
     wire [7:0] A_OUT, X_OUT, Y_OUT, S_OUT, P_OUT, DB_OUT;
-    reg  [7:0] ADDR8 = 0, REG_XY = 0, LOW_ADDR = 0, HIGH_ADDR = 0, VALUE = 0;
+    reg  [7:0] ADDR8 = 0, REG_XY = 0, LOW_ADDR = 0, HIGH_ADDR = 0, VALUE = 0, VALUE2 = 0;
 
     UM6507_TOP cpu(RW, ADDRESS, DB_OUT, DB, 1, CLK, RST, PC, S_OUT, X_OUT, Y_OUT, A_OUT, P_OUT);
 
@@ -1447,6 +1450,12 @@ module OPCODE_tb();
             `_TEST_STORE_ZPG(8'h84, 8'hA0);
             `_TEST_STORE_ZPG(8'h84, 8'hA0);
             `_TEST_STORE_ZPG(8'h84, 8'hA0);
+
+            $display("* SAX zpg [87]");
+
+            `_TEST_STORE_ZPG(8'h87, 8'hA9);
+            `_TEST_STORE_ZPG(8'h87, 8'hA9);
+            `_TEST_STORE_ZPG(8'h87, 8'hA9);
         end
     endtask
 
@@ -1624,6 +1633,12 @@ module OPCODE_tb();
             `_TEST_STORE_ABS(8'h8C, 8'hA0);
             `_TEST_STORE_ABS(8'h8C, 8'hA0);
             `_TEST_STORE_ABS(8'h8C, 8'hA0);
+
+            $display("* SAX abs [8F]");
+
+            `_TEST_STORE_ABS(8'h8F, 8'hA9);
+            `_TEST_STORE_ABS(8'h8F, 8'hA9);
+            `_TEST_STORE_ABS(8'h8F, 8'hA9);
         end
     endtask
 
@@ -1883,6 +1898,12 @@ module OPCODE_tb();
             `_TEST_STORE_ZPX(8'h94, 8'hA0, 8'hA2);
             `_TEST_STORE_ZPX(8'h94, 8'hA0, 8'hA2);
             `_TEST_STORE_ZPX(8'h94, 8'hA0, 8'hA2);
+
+            $display("* SAX zpg,Y [97]");
+
+            `_TEST_STORE_ZPX(8'h97, 8'hA9, 8'hA0);
+            `_TEST_STORE_ZPX(8'h97, 8'hA9, 8'hA0);
+            `_TEST_STORE_ZPX(8'h97, 8'hA9, 8'hA0);
         end
     endtask
 
@@ -2105,12 +2126,21 @@ module OPCODE_tb();
             RESET_IF_ERROR();
             $display("STA (ind,X) [81]");
 
-            `_TEST_STORE_INDX;
-            `_TEST_STORE_INDX;
-            `_TEST_STORE_INDX;
-            `_TEST_STORE_INDX;
-            `_TEST_STORE_INDX;
-            `_TEST_STORE_INDX;
+            `_TEST_STORE_INDX(8'h81);
+            `_TEST_STORE_INDX(8'h81);
+            `_TEST_STORE_INDX(8'h81);
+            `_TEST_STORE_INDX(8'h81);
+            `_TEST_STORE_INDX(8'h81);
+            `_TEST_STORE_INDX(8'h81);
+
+            $display("* SAX (ind,X) [83]");
+
+            `_TEST_STORE_INDX(8'h83);
+            `_TEST_STORE_INDX(8'h83);
+            `_TEST_STORE_INDX(8'h83);
+            `_TEST_STORE_INDX(8'h83);
+            `_TEST_STORE_INDX(8'h83);
+            `_TEST_STORE_INDX(8'h83);
         end
     endtask
 
