@@ -93,6 +93,15 @@
     DB = LADDR; CLK = 1; #5; CLK = 0; #5; \
     DB = HADDR; CLK = 1; #5; CLK = 0; #5;
 
+`define _TEST_SBX(ACC, REG_X, IMM, FLAG) \
+    `LOAD_IMM(8'hA9, ACC)       /* LDX #02 */ \
+    `LOAD_IMM(8'hA2, REG_X)     /* LDX #02 */ \
+    DB = 8'hCB; CLK = 1; #5; CLK = 0; #5;   /* SBX # */ \
+    `SAVE_CURRENT_STATE \
+    DB = IMM; CLK = 1; #5; CLK = 0; #5; \
+    `NOP_TEST(LAST_ADDR + 2, LAST_A, (ACC & REG_X) - IMM, LAST_Y, LAST_S, \
+        (LAST_P & 8'h7C) | (FLAG))
+
 `define _TEST_ALU_IMM(OPCODE, ACC, IMM, CARRY, RESULT, FLAG_MASK, FLAG) \
     `SET_FLAG_C(CARRY) /* SEC/CLC */ \
     `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
@@ -105,6 +114,7 @@
     `LOAD_IMM(OPCODE, IMM) \
     `NOP_TEST(LAST_ADDR + 2, REGISTER == 0 ? (IMM) : LAST_A, REGISTER == 1 ? (IMM) : LAST_X, \
         REGISTER == 2 ? (IMM) : LAST_Y, LAST_S, (LAST_P & 8'h7D) | (FLAG))
+
 `define _TEST_SHIFT_IMM(OPCODE, ACC, CARRY, RESULT, FLAG_MASK, FLAG) \
     `SET_FLAG_C(CARRY) /* SEC/CLC */ \
     `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
@@ -1251,6 +1261,21 @@ module OPCODE_tb();
             `_TEST_ALU_IMM(8'hE9, 8'h00, 8'h33, 1, 8'hCD, 8'h3C, 8'h80);  // C 00 - 33 = CD (Nvzc)
             `_TEST_ALU_IMM(8'hE9, 8'h16, 8'h16, 1, 8'h00, 8'h3C, 8'h03);  // C 16 - 16 = 00 (nvZC)
             `_TEST_ALU_IMM(8'hE9, 8'hD7, 8'h21, 1, 8'hB6, 8'h3C, 8'h81);  // C D7 - 21 = B6 (NvzC)
+        end
+    endtask
+
+    task TEST_SBX_IMM();
+        begin
+            RESET_IF_ERROR();
+            $display("* SBX # [CB]");
+
+            `_TEST_SBX(8'h33, 8'h55, 8'h05, 8'h01);     // nzC
+            `_TEST_SBX(8'h33, 8'h55, 8'h11, 8'h03);     // nZC
+            `_TEST_SBX(8'h33, 8'h55, 8'h20, 8'h80);     // Nzc
+            `_TEST_SBX(8'h33, 8'h55, 8'hB8, 8'h00);     // nzc
+            `_TEST_SBX(8'hFA, 8'hD3, 8'h05, 8'h81);     // NzC
+            `_TEST_SBX(8'hFA, 8'hD3, 8'hE4, 8'h80);     // Nzc
+            `_TEST_SBX(8'hFA, 8'hD3, 8'h56, 8'h01);     // nzC
         end
     endtask
 
@@ -3281,6 +3306,7 @@ module OPCODE_tb();
         TEST_CPx_IMM(8'hA2, 8'hE0, "CPX # [E0]");
         TEST_CPx_IMM(8'hA0, 8'hC0, "CPY # [C0]");
         TEST_SBC_IMM();
+        TEST_SBX_IMM();
         TEST_ASL_A();
         TEST_ROL_A();
         TEST_LSR_A();
