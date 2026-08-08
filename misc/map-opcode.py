@@ -164,6 +164,8 @@ def pla(i):
     a(A_R_L_R_T0, "ASL_ROL_LSR_ROR_A_T0");
     SHFT = A_R_L_R_T0 or ASL_ROL_T
     a(SHFT, "SHFT")
+    AC_SB = BIT_T0 or TAX_T0 or TAY_T0 or A_R_L_R_T0 or (GP1_T0 and not LDA_T0)
+    a(AC_SB, "AC_SB")
 
     # 56 - 32
     ROL_T      = not (       nI1 or                      nI5 or  I6 or  I7)
