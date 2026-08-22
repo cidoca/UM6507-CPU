@@ -66,7 +66,7 @@ module UM6507_SB_MUXER(
             OUT = OUT & Y;
         if (ADD_SB)
             OUT = OUT & ALU;
-        if (AC_SB)
+        else if (AC_SB)
             OUT = OUT & ACC;
     end
 

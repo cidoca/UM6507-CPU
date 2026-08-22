@@ -66,8 +66,9 @@ module UM6507_TOP(
 
     wire [7:0] ALU_OUT;
     wire DAA, DSA, V_OUT, HC_OUT, C_OUT, PXC, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD, C_IN, AND, OR, XOR, LSR;
-    UM6507_ALU alu(ALU_OUT, V_OUT, HC_OUT, C_OUT, PXC, DB_BUS, ADL_BUS, SB_BUS, JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD,
-        AND, OR, XOR, LSR, C_IN, DAA, RDY, CLK);
+    UM6507_ALU alu(ALU_OUT, V_OUT, HC_OUT, C_OUT, PXC, DB_BUS, ADL_BUS, SB_BUS, A_OUT,
+        JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD, AC_SB, ADD_SB, AND, OR, XOR, LSR, C_IN, DAA,
+        RDY, CLK);
 
     wire [7:0] DAA_OUT;
     UM6507_DECIMAL_ADJUST_ADDER daa(DAA_OUT, SB_BUS, DAA, DSA, C_OUT, HC_OUT);
@@ -240,15 +241,16 @@ endmodule
 
 
 // DB bus is busy on JSR_T5 writing PCL out, so we need a workaround for an empty bus
+// SB bus is busy when DCP writes Acc and ALU at the same time
 module UM6507_ALU(
     output reg  [7:0] OUT = 0,
     output reg  V_OUT = 0, HC_OUT = 0, C_OUT = 0, PXC = 0,
-    input  wire [7:0] DB_BUS, ADL_BUS, SB_BUS,
-    input  wire JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD,
+    input  wire [7:0] DB_BUS, ADL_BUS, SB_BUS, ACC,
+    input  wire JSR_T5, nDB_ADD, ADL_ADD, ZERO_ADD, AC_SB, ADD_SB,
     input  wire AND, OR, XOR, LSR, C_IN, DAA, RDY, CLK
 );
 
-    wire [7:0] A_IN = ZERO_ADD ? 0 : SB_BUS;
+    wire [7:0] A_IN = ZERO_ADD ? 8'h00 : (AC_SB & ADD_SB ? ACC : SB_BUS);
     wire [7:0] B_IN = JSR_T5 ? 8'h00 : (nDB_ADD ? ~DB_BUS : (ADL_ADD ? ADL_BUS : DB_BUS));
 
     wire [4:0] LOW_SUM = A_IN[3:0] + B_IN[3:0] + C_IN;

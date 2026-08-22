@@ -140,9 +140,9 @@
     if ((STORE_OPCODE) == 8'h87) begin `LOAD_IMM(8'hA2, VALUE2) end /* LDX # */ \
     DB = (STORE_OPCODE); CLK = 1; #5; CLK = 0; #5; /* STx zpg */ \
     `SAVE_CURRENT_STATE \
-    DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
+    DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ 8'h00, LOW_ADDR }, (STORE_OPCODE) == 8'h87 ? VALUE & VALUE2 : VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_LOAD_ZPG(OPCODE, MEM_VALUE, REGISTER, FLAG) \
@@ -175,9 +175,9 @@
     `TEST_ADDRESS({ 8'h00, LOW_ADDR }) \
     DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ 8'h00, LOW_ADDR }) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ 8'h00, LOW_ADDR }, RESULT) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_ALU_ABS(OPCODE, ACC, MEM_VALUE, CARRY, RESULT, FLAG_MASK, FLAG) \
@@ -199,9 +199,9 @@
     DB = (STORE_OPCODE); CLK = 1; #5; CLK = 0; #5; /* STx abs */ \
     `SAVE_CURRENT_STATE \
     DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
-    DB = (HIGH_ADDR); CLK = 1; #5; CLK = 0; #5; \
+    DB = (HIGH_ADDR); CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, (STORE_OPCODE) == 8'h8F ? VALUE & VALUE2 : VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_LOAD_ABS(OPCODE, MEM_VALUE, REGISTER, FLAG) \
@@ -237,9 +237,9 @@
     `TEST_ADDRESS({ HIGH_ADDR, LOW_ADDR }) \
     DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ HIGH_ADDR, LOW_ADDR }) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, RESULT) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_ALU_ZPX(OPCODE, ACC, MEM_VALUE, CARRY, RESULT, FLAG_MASK, FLAG) \
@@ -267,9 +267,9 @@
     `SAVE_CURRENT_STATE \
     DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ 8'h00, LOW_ADDR }) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ 8'h00, LOW_ADDR_TMP }, (STORE_OPCODE) == 8'h97 ? VALUE & VALUE2 : VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_LOAD_ZPX(LOAD_OPCODE, LOAD_OPCODE2, MEM_VALUE, REGISTER, FLAG) \
@@ -303,9 +303,9 @@
     `TEST_ADDRESS({ 8'h00, LOW_ADDR_TMP }) \
     DB = (MEM_VALUE); CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ 8'h00, LOW_ADDR_TMP }) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ 8'h00, LOW_ADDR_TMP }, RESULT) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_ALU_INDX(OPCODE, ACC, MEM_VALUE, CARRY, RESULT, FLAG_MASK, FLAG) \
@@ -344,9 +344,9 @@
     DB = (LOW_ADDR); CLK = 1; #5; CLK = 0; #5; \
     LOW_ADDR_TMP = ADDR8 + REG_XY + 1; \
     `TEST_ADDRESS({ 8'h00, LOW_ADDR_TMP }) \
-    DB = (HIGH_ADDR); CLK = 1; #5; CLK = 0; #5; \
+    DB = (HIGH_ADDR); CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, LOW_ADDR }, (OPCODE) == 8'h83 ? VALUE & REG_XY : VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_LOAD_INDX(MEM_VALUE, FLAG, TEST_X) \
@@ -361,9 +361,9 @@
     `LOAD_SP(ADDR8) /* LDX #/TXS */ \
     DB = 8'h48; CLK = 1; #5; CLK = 0; #5; /* PHA*/ \
     `SAVE_CURRENT_STATE \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ 8'h01, ADDR8 }, VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
     `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
@@ -377,9 +377,9 @@
     `LOAD_IMM(8'hA9, ACC) /* LDA # */ \
     DB = 8'h08; CLK = 1; #5; CLK = 0; #5; /* PHP */ \
     `SAVE_CURRENT_STATE \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ 8'h01, ADDR8 }, FLAG) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
     `NOP_TEST(LAST_ADDR + 1, LAST_A, LAST_X, LAST_Y, ADDR8, LAST_P)
 
@@ -481,8 +481,9 @@
     VALUE = $random; \
     do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR > 255); \
     `PRE_TEST_ALU_INDY(8'h91, VALUE, 8'h00, 0) \
+    CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_STORE_INDY6() \
@@ -490,8 +491,9 @@
     do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR <= 255); \
     `PRE_TEST_ALU_INDY(8'h91, VALUE, 8'h00, 0) \
     HIGH_ADDR = HIGH_ADDR + 1; \
+    CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 2, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_LOAD_INDY5(MEM_VALUE, FLAG, TEST_X) \
@@ -550,8 +552,9 @@
     VALUE = $random; \
     do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR > 255); \
     `PRE_TEST_ALU_ABSXY(OPCODE, OPCODE_XY, VALUE, 8'h00, 0) \
+    CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_STORE_ABSX4() \
@@ -565,8 +568,9 @@
     do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR <= 255); \
     `PRE_TEST_ALU_ABSXY(OPCODE, OPCODE_XY, VALUE, 8'h00, 0) \
     HIGH_ADDR = HIGH_ADDR + 1; \
+    CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, VALUE) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, LAST_P)
 
 `define _TEST_STORE_ABSX5() \
@@ -614,9 +618,20 @@
     `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
     CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, RESULT) \
+    CLK = 0; #5; \
+    `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
+
+`define _TEST_ALU_RMW_ABSX6_2(OPCODE, MEM_VALUE, ACC, RESULT, FLAG_MASK, FLAG) \
+    do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR > 255); \
+    `PRE_TEST_ALU_ABSXY(OPCODE, 8'hA2, ACC, MEM_VALUE, 0) \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
     CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
+    `TEST_STORE({ HIGH_ADDR, ADDR8 }, RESULT) \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_ALU_RMW_ABSX7(OPCODE, MEM_VALUE, CARRY, RESULT, FLAG_MASK, FLAG) \
@@ -626,9 +641,21 @@
     `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
     CLK = 1; #5; CLK = 0; #5; \
     `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
     `TEST_STORE({ HIGH_ADDR, ADDR8 }, RESULT) \
+    CLK = 0; #5; \
+    `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
+
+`define _TEST_ALU_RMW_ABSX7_2(OPCODE, MEM_VALUE, ACC, RESULT, FLAG_MASK, FLAG) \
+    do begin REG_XY = $random; LOW_ADDR = $random; end while (REG_XY + LOW_ADDR <= 255); \
+    `PRE_TEST_ALU_ABSXY(OPCODE, 8'hA2, ACC, MEM_VALUE, 0) \
+    HIGH_ADDR = HIGH_ADDR + 1; \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
     CLK = 1; #5; CLK = 0; #5; \
+    `TEST_ADDRESS({ HIGH_ADDR, ADDR8 }) \
+    CLK = 1; #5; CLK = 0; #5; CLK = 1; #5; \
+    `TEST_STORE({ HIGH_ADDR, ADDR8 }, RESULT) \
+    CLK = 0; #5; \
     `NOP_TEST(LAST_ADDR + 3, LAST_A, LAST_X, LAST_Y, LAST_S, (LAST_P & (FLAG_MASK)) | (FLAG))
 
 `define _TEST_JSR() \
@@ -640,11 +667,13 @@
     `TEST_ADDRESS({ 8'h01, ADDR8 }) \
     CLK = 1; #5; CLK = 0; #5; \
     LAST_ADDR = LAST_ADDR + 1; \
+    CLK = 1; #5;  \
     `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[15:8]) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
+    CLK = 1; #5; \
     `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[7:0]) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     DB = HIGH_ADDR; CLK = 1; #5; CLK = 0; #5; \
     LAST_ADDR = { HIGH_ADDR, LOW_ADDR }; \
     `TEST_ADDRESS(LAST_ADDR) \
@@ -700,14 +729,17 @@
     `SAVE_CURRENT_STATE \
     CLK = 1; #5; CLK = 0; #5; \
     LAST_ADDR = LAST_ADDR + 1; \
+    CLK = 1; #5; \
     `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[15:8]) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
+    CLK = 1; #5; \
     `TEST_STORE({ 8'h01, ADDR8 }, LAST_ADDR[7:0]) \
     CLK = 1; #5; CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
+    CLK = 1; #5;  \
     `TEST_STORE({ 8'h01, ADDR8 }, LAST_P) \
-    CLK = 1; #5; CLK = 0; #5; \
+    CLK = 0; #5; \
     ADDR8 = ADDR8 - 1; \
     `TEST_ADDRESS({ 16'hFFFE }) \
     DB = LOW_ADDR; CLK = 1; #5; CLK = 0; #5; \
@@ -1542,6 +1574,17 @@ module OPCODE_tb();
             `_TEST_ALU_RMW_ZPG(8'hC6, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
             `_TEST_ALU_RMW_ZPG(8'hC6, 8'h01, 0, 8'h00, 8'h7D, 8'h02);     // 01 - 1 = 00 (nZ)
             `_TEST_ALU_RMW_ZPG(8'hC6, 8'h00, 0, 8'hFF, 8'h7D, 8'h80);     // 00 - 1 = FF (Nz)
+
+            $display("* DCP zpg [C7]");
+
+            `LOAD_IMM(8'hA9, 8'h42);
+            `_TEST_ALU_RMW_ZPG(8'hC7, 8'h48, 0, 8'h47, 8'h7C, 8'h80);     // 42 - 47 (Nzc)
+            `LOAD_IMM(8'hA9, 8'h33);
+            `_TEST_ALU_RMW_ZPG(8'hC7, 8'h34, 0, 8'h33, 8'h7C, 8'h03);     // 33 - 33 (nZC)
+            `LOAD_IMM(8'hA9, 8'h2B);
+            `_TEST_ALU_RMW_ZPG(8'hC7, 8'h16, 0, 8'h15, 8'h7C, 8'h01);     // 2B - 15 (nzC)
+            `LOAD_IMM(8'hA9, 8'hCD);
+            `_TEST_ALU_RMW_ZPG(8'hC7, 8'h02, 0, 8'h01, 8'h7C, 8'h81);     // CD - 01 (NzC)
         end
     endtask
 
@@ -1819,6 +1862,17 @@ module OPCODE_tb();
             `_TEST_ALU_RMW_ABS(8'hCE, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
             `_TEST_ALU_RMW_ABS(8'hCE, 8'h01, 0, 8'h00, 8'h7D, 8'h02);     // 01 - 1 = 00 (nZ)
             `_TEST_ALU_RMW_ABS(8'hCE, 8'h00, 0, 8'hFF, 8'h7D, 8'h80);     // 00 - 1 = FF (Nz)
+
+            $display("* DCP abs [CF]");
+
+            `LOAD_IMM(8'hA9, 8'h42);
+            `_TEST_ALU_RMW_ABS(8'hCF, 8'h48, 0, 8'h47, 8'h7C, 8'h80);     // 42 - 47 (Nzc)
+            `LOAD_IMM(8'hA9, 8'h33);
+            `_TEST_ALU_RMW_ABS(8'hCF, 8'h34, 0, 8'h33, 8'h7C, 8'h03);     // 33 - 33 (nZC)
+            `LOAD_IMM(8'hA9, 8'h2B);
+            `_TEST_ALU_RMW_ABS(8'hCF, 8'h16, 0, 8'h15, 8'h7C, 8'h01);     // 2B - 15 (nzC)
+            `LOAD_IMM(8'hA9, 8'hCD);
+            `_TEST_ALU_RMW_ABS(8'hCF, 8'h02, 0, 8'h01, 8'h7C, 8'h81);     // CD - 01 (NzC)
         end
     endtask
 
@@ -2062,6 +2116,17 @@ module OPCODE_tb();
             `_TEST_ALU_RMW_ZPX(8'hD6, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
             `_TEST_ALU_RMW_ZPX(8'hD6, 8'h01, 0, 8'h00, 8'h7D, 8'h02);     // 01 - 1 = 00 (nZ)
             `_TEST_ALU_RMW_ZPX(8'hD6, 8'h00, 0, 8'hFF, 8'h7D, 8'h80);     // 00 - 1 = FF (Nz)
+
+            $display("* DCP zpg,X [D7]");
+
+            `LOAD_IMM(8'hA9, 8'h42);
+            `_TEST_ALU_RMW_ZPX(8'hD7, 8'h48, 0, 8'h47, 8'h7C, 8'h80);     // 42 - 47 (Nzc)
+            `LOAD_IMM(8'hA9, 8'h33);
+            `_TEST_ALU_RMW_ZPX(8'hD7, 8'h34, 0, 8'h33, 8'h7C, 8'h03);     // 33 - 33 (nZC)
+            `LOAD_IMM(8'hA9, 8'h2B);
+            `_TEST_ALU_RMW_ZPX(8'hD7, 8'h16, 0, 8'h15, 8'h7C, 8'h01);     // 2B - 15 (nzC)
+            `LOAD_IMM(8'hA9, 8'hCD);
+            `_TEST_ALU_RMW_ZPX(8'hD7, 8'h02, 0, 8'h01, 8'h7C, 8'h81);     // CD - 01 (NzC)
         end
     endtask
 
@@ -3206,6 +3271,18 @@ module OPCODE_tb();
             `_TEST_ALU_RMW_ABSX7(8'hDE, 8'h02, 0, 8'h01, 8'h7D, 8'h00);     // 02 - 1 = 01 (nz)
             `_TEST_ALU_RMW_ABSX7(8'hDE, 8'h01, 0, 8'h00, 8'h7D, 8'h02);     // 01 - 1 = 00 (nZ)
             `_TEST_ALU_RMW_ABSX7(8'hDE, 8'h00, 0, 8'hFF, 8'h7D, 8'h80);     // 00 - 1 = FF (Nz)
+
+            $display("* DCP abs,X [DF]");
+
+            `_TEST_ALU_RMW_ABSX6_2(8'hDF, 8'h48, 8'h42, 8'h47, 8'h7C, 8'h80);     // 42 - 47 (Nzc)
+            `_TEST_ALU_RMW_ABSX6_2(8'hDF, 8'h34, 8'h33, 8'h33, 8'h7C, 8'h03);     // 33 - 33 (nZC)
+            `_TEST_ALU_RMW_ABSX6_2(8'hDF, 8'h16, 8'h2B, 8'h15, 8'h7C, 8'h01);     // 2B - 15 (nzC)
+            `_TEST_ALU_RMW_ABSX6_2(8'hDF, 8'h02, 8'hCD, 8'h01, 8'h7C, 8'h81);     // CD - 01 (NzC)
+
+            `_TEST_ALU_RMW_ABSX7_2(8'hDF, 8'h48, 8'h42, 8'h47, 8'h7C, 8'h80);     // 42 - 47 (Nzc)
+            `_TEST_ALU_RMW_ABSX7_2(8'hDF, 8'h34, 8'h33, 8'h33, 8'h7C, 8'h03);     // 33 - 33 (nZC)
+            `_TEST_ALU_RMW_ABSX7_2(8'hDF, 8'h16, 8'h2B, 8'h15, 8'h7C, 8'h01);     // 2B - 15 (nzC)
+            `_TEST_ALU_RMW_ABSX7_2(8'hDF, 8'h02, 8'hCD, 8'h01, 8'h7C, 8'h81);     // CD - 01 (NzC)
         end
     endtask
 
@@ -3421,9 +3498,6 @@ module OPCODE_tb();
         TEST_RTI();
         TEST_RTS();
 
-//        _TEST_LAS();
-//        _TEST_LAX();
-//        _TEST_LXA();
         $finish;
     end
 
